@@ -1,0 +1,15 @@
+{
+  "dataset_rows": 450,
+  "train_rows": 360,
+  "test_rows": 90,
+  "classes": [
+    "ECO_FRIENDLY",
+    "HIGH_IMPACT",
+    "NEUTRAL"
+  ],
+  "accuracy": 1.0,
+  "f1_weighted": 1.0,
+  "mae_co2_kg": 15.4765,
+  "classifier_model": "TfidfVectorizer(max_features=1000, ngram_range=(1,2)) + LogisticRegression",
+  "regressor_model": "TfidfVectorizer(max_features=1000, ngram_range=(1,2)) + Ridge"
+}
