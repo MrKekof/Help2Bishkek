@@ -174,3 +174,4 @@ npm run build
 2. В `frontend/vercel.json` настроены SPA rewrite-правила.
 3. Добавьте переменную окружения:
    - `VITE_API_URL` = `https://<ваш-бэкенд>.onrender.com` (без завершающего `/`).
+# Help2Bishkek
