@@ -38,8 +38,7 @@ public class MapController {
         String author = request.authorName().trim();
         Instant cutoff = Instant.now().minus(15, ChronoUnit.SECONDS);
 
-        boolean recentDuplicate = plantingRepository.findAllByOrderByCreatedAtDesc().stream()
-                .filter(p -> p.getCreatedAt().isAfter(cutoff))
+        boolean recentDuplicate = plantingRepository.findByCreatedAtAfter(cutoff).stream()
                 .anyMatch(p -> p.getAuthorName().equalsIgnoreCase(author)
                         && Math.abs(p.getLat() - request.lat()) < 0.0001
                         && Math.abs(p.getLng() - request.lng()) < 0.0001);

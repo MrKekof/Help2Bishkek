@@ -2,10 +2,20 @@
 <html lang="ru" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>H2B · Universal Eco-Widget — Эко-виджет и карта безопасных посадок Бишкека</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('h2b_theme');
+          var isDark = saved ? saved === 'dark' : true;
+          document.documentElement.classList.toggle('dark', isDark);
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#0B100E] text-[#E6F0EC] antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <body class="bg-[#F5F7F6] text-slate-900 antialiased transition-colors duration-200 selection:bg-emerald-500/30 dark:bg-[#0B100E] dark:text-[#E6F0EC]">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

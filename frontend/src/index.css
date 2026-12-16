@@ -1,13 +1,64 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --h2b-bg: #f5f7f6;
+  --h2b-surface: #ffffff;
+  --h2b-surface-hover: #f1f5f3;
+  --h2b-border: #dbe4e0;
+  --h2b-text: #0f172a;
+  --h2b-muted: #475569;
+  --h2b-subtle: #64748b;
+  --h2b-scroll-track: #eef2f0;
+  --h2b-scroll-thumb: #cbd5e1;
+  --h2b-map-bg: #e2e8f0;
+  --h2b-attr-bg: rgba(255, 255, 255, 0.85);
+  --h2b-popup-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  --h2b-accent-green: #047857;
+  --h2b-accent-teal: #0f766e;
+  --h2b-accent-danger: #be123c;
+  --h2b-pill-bg: #dcfce7;
+  --h2b-pill-text: #065f46;
+  --h2b-pill-border: #a7f3d0;
+  --h2b-callout-bg: #f0fdf4;
+  --h2b-callout-border: #bbf7d0;
+  --h2b-callout-text: #14532d;
+}
+
+html.dark {
+  color-scheme: dark;
+  --h2b-bg: #0b100e;
+  --h2b-surface: #151f1c;
+  --h2b-surface-hover: #1d2b26;
+  --h2b-border: #283a34;
+  --h2b-text: #e6f0ec;
+  --h2b-muted: #a3b5ae;
+  --h2b-subtle: #6e837b;
+  --h2b-scroll-track: #111816;
+  --h2b-scroll-thumb: #273832;
+  --h2b-map-bg: #0d1311;
+  --h2b-attr-bg: rgba(11, 16, 14, 0.8);
+  --h2b-popup-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+  --h2b-accent-green: #6ee7b7;
+  --h2b-accent-teal: #5eead4;
+  --h2b-accent-danger: #fda4af;
+  --h2b-pill-bg: rgba(16, 185, 129, 0.16);
+  --h2b-pill-text: #a7f3d0;
+  --h2b-pill-border: rgba(52, 211, 153, 0.3);
+  --h2b-callout-bg: rgba(16, 185, 129, 0.1);
+  --h2b-callout-border: rgba(52, 211, 153, 0.24);
+  --h2b-callout-text: #d1fae5;
+}
+
 @layer base {
   html {
-    color-scheme: dark;
     scroll-behavior: smooth;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #0B100E;
-    color: #E6F0EC;
+    background-color: var(--h2b-bg);
+    color: var(--h2b-text);
   }
 }
 
@@ -16,12 +67,12 @@
 }
 
 .h2b-scroll::-webkit-scrollbar-track {
-  background: #111816;
+  background: var(--h2b-scroll-track);
   border-radius: 9999px;
 }
 
 .h2b-scroll::-webkit-scrollbar-thumb {
-  background: #273832;
+  background: var(--h2b-scroll-thumb);
   border-radius: 9999px;
 }
 
@@ -32,70 +83,70 @@
 .leaflet-container {
   font-family: inherit;
   z-index: 1;
-  background: #0d1311;
+  background: var(--h2b-map-bg);
 }
 
-/* Ergonomic dark Leaflet popups & controls */
+/* Theme-aware Leaflet popups & controls */
 .leaflet-popup-content-wrapper {
-  background: #151F1C !important;
-  color: #E6F0EC !important;
-  border: 1px solid #283A34;
+  background: var(--h2b-surface) !important;
+  color: var(--h2b-text) !important;
+  border: 1px solid var(--h2b-border);
   border-radius: 16px !important;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6) !important;
+  box-shadow: var(--h2b-popup-shadow) !important;
 }
 
 .leaflet-popup-tip {
-  background: #151F1C !important;
-  border: 1px solid #283A34;
+  background: var(--h2b-surface) !important;
+  border: 1px solid var(--h2b-border);
 }
 
 .leaflet-container a.leaflet-popup-close-button {
-  color: #7D948B !important;
+  color: var(--h2b-subtle) !important;
   padding: 6px 8px 0 0 !important;
 }
 
 .leaflet-container a.leaflet-popup-close-button:hover {
-  color: #E6F0EC !important;
+  color: var(--h2b-text) !important;
 }
 
 .leaflet-bar {
-  border: 1px solid #263630 !important;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4) !important;
+  border: 1px solid var(--h2b-border) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2) !important;
 }
 
 .leaflet-bar a {
-  background-color: #151F1C !important;
-  color: #D1E2DB !important;
-  border-bottom-color: #263630 !important;
+  background-color: var(--h2b-surface) !important;
+  color: var(--h2b-text) !important;
+  border-bottom-color: var(--h2b-border) !important;
 }
 
 .leaflet-bar a:hover {
-  background-color: #1D2B26 !important;
-  color: #34D399 !important;
+  background-color: var(--h2b-surface-hover) !important;
+  color: #10b981 !important;
 }
 
 .leaflet-control-attribution {
-  background: rgba(11, 16, 14, 0.78) !important;
-  color: #6E837B !important;
+  background: var(--h2b-attr-bg) !important;
+  color: var(--h2b-subtle) !important;
   backdrop-filter: blur(4px);
 }
 
 .leaflet-control-attribution a {
-  color: #8BA89D !important;
+  color: var(--h2b-muted) !important;
 }
 
 @keyframes pulseRing {
   0% {
     transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
   }
   70% {
     transform: scale(1.06);
-    box-shadow: 0 0 0 14px rgba(52, 211, 153, 0);
+    box-shadow: 0 0 0 14px rgba(16, 185, 129, 0);
   }
   100% {
     transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
   }
 }
 

@@ -22,6 +22,12 @@ public class PlantRecommendationService {
 
     public List<PlantRecommendationDto> recommendForDistrict(String districtName) {
         String query = districtName == null ? "" : districtName.trim();
+        if (query.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Укажите название района Бишкека"
+            );
+        }
         BishkekDistrict district = districtRepository.findByNameIgnoreCase(query)
                 .or(() -> districtRepository.findAll().stream()
                         .filter(d -> d.getName().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))

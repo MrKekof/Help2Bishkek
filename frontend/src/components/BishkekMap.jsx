@@ -92,6 +92,15 @@ const APPROVED_PLANTING_ZONES = [
   },
 ];
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function distanceMeters(lat1, lng1, lat2, lng2) {
   const R = 6371000;
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -126,8 +135,8 @@ function createNurseryIcon(highlighted) {
       <div class="${highlighted ? 'nursery-highlight' : ''}" style="
         width:34px;height:34px;border-radius:9999px;
         background:${highlighted ? '#34d399' : '#10b981'};
-        border:2.5px solid #0B100E;
-        box-shadow:0 0 0 1.5px rgba(110,231,183,0.45), 0 6px 14px rgba(0,0,0,0.45);
+        border:2.5px solid #ffffff;
+        box-shadow:0 4px 12px rgba(0,0,0,0.35);
         display:flex;align-items:center;justify-content:center;color:#042417;
       ">
         <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
@@ -149,8 +158,8 @@ function createPlantingIcon() {
       <div style="
         width:28px;height:28px;border-radius:9999px;
         background:#14b8a6;
-        border:2.5px solid #0B100E;
-        box-shadow:0 0 0 1px rgba(94,234,212,0.4), 0 4px 10px rgba(0,0,0,0.4);
+        border:2.5px solid #ffffff;
+        box-shadow:0 3px 10px rgba(0,0,0,0.32);
         display:flex;align-items:center;justify-content:center;color:#042420;
       ">
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -169,8 +178,8 @@ function createDraftPinIcon() {
       <div style="
         width:32px;height:32px;border-radius:9999px 9999px 9999px 0;
         transform:rotate(-45deg);
-        background:#34d399;border:2.5px solid #0B100E;
-        box-shadow:0 0 0 1.5px rgba(110,231,183,0.6), 0 6px 14px rgba(16,185,129,0.45);
+        background:#10b981;border:2.5px solid #ffffff;
+        box-shadow:0 6px 14px rgba(16,185,129,0.45);
       "></div>`,
   });
 }
@@ -185,8 +194,8 @@ function createApprovedZoneIcon() {
       <div style="
         width:34px;height:34px;border-radius:9999px;
         background:linear-gradient(135deg,#34d399,#10b981);
-        border:2.5px solid #0B100E;
-        box-shadow:0 0 0 1.5px rgba(110,231,183,0.5), 0 6px 14px rgba(16,185,129,0.4);
+        border:2.5px solid #ffffff;
+        box-shadow:0 5px 14px rgba(16,185,129,0.4);
         display:flex;align-items:center;justify-content:center;color:#042417;
       ">
         <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -198,6 +207,7 @@ function createApprovedZoneIcon() {
 }
 
 export function BishkekMap({
+  isDark = true,
   mapData,
   districts,
   selectedDistrict,
@@ -221,7 +231,7 @@ export function BishkekMap({
   const [showApproved, setShowApproved] = useState(true);
   const [showSmog, setShowSmog] = useState(true);
   const [showPlantings, setShowPlantings] = useState(true);
-  const [darkTiles, setDarkTiles] = useState(true);
+  const [darkTiles, setDarkTiles] = useState(isDark);
   const [wheelActive, setWheelActive] = useState(false);
 
   const [draftCoords, setDraftCoords] = useState(null);
@@ -231,6 +241,10 @@ export function BishkekMap({
   const [formComment, setFormComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  useEffect(() => {
+    setDarkTiles(isDark);
+  }, [isDark]);
 
   useEffect(() => {
     if (claimedPlantName) {
@@ -253,7 +267,7 @@ export function BishkekMap({
       scrollWheelZoom: false,
     });
 
-    tileLayerRef.current = L.tileLayer(DARK_TILES_URL, {
+    tileLayerRef.current = L.tileLayer(isDark ? DARK_TILES_URL : LIGHT_TILES_URL, {
       attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
       subdomains: 'abcd',
       maxZoom: 19,
@@ -306,6 +320,7 @@ export function BishkekMap({
       map.remove();
       mapRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -327,7 +342,6 @@ export function BishkekMap({
     if (showSmog && mapData?.smogZones) {
       mapData.smogZones.forEach((zone) => {
         const isCritical = zone.pm25Level >= 160;
-        // Soft coral-rose & warm amber avoid red-green chromatic aberration on dark grounds
         const color = isCritical ? '#fb7185' : '#fb923c';
         const circle = L.circle([zone.lat, zone.lng], {
           radius: zone.radiusMeters,
@@ -339,13 +353,13 @@ export function BishkekMap({
         });
         circle.bindPopup(`
           <div style="min-width:230px">
-            <div style="font-weight:700;color:#fda4af;margin-bottom:4px">⚠ ${zone.name}</div>
-            <div style="font-size:12px;color:#e6f0ec;margin-bottom:4px">
-              <strong>PM2.5:</strong> ${zone.pm25Level} мкг/м³
-              <span style="color:#6ee7b7;font-weight:600">(данные мониторинга MoveGreen)</span>
-              · <span>${zone.status}</span>
+            <div style="font-weight:700;color:var(--h2b-accent-danger);margin-bottom:4px">⚠ ${escapeHtml(zone.name)}</div>
+            <div style="font-size:12px;color:var(--h2b-text);margin-bottom:4px">
+              <strong>PM2.5:</strong> ${escapeHtml(zone.pm25Level)} мкг/м³
+              <span style="color:var(--h2b-accent-green);font-weight:600">(данные мониторинга MoveGreen)</span>
+              · <span>${escapeHtml(zone.status)}</span>
             </div>
-            <div style="font-size:12px;color:#a3b5ae">${zone.description}</div>
+            <div style="font-size:12px;color:var(--h2b-muted)">${escapeHtml(zone.description)}</div>
           </div>
         `);
         circle.addTo(smog);
@@ -356,22 +370,22 @@ export function BishkekMap({
       APPROVED_PLANTING_ZONES.forEach((z) => {
         const safePopupHtml = `
           <div style="min-width:255px">
-            <div style="font-weight:700;color:#6ee7b7;margin-bottom:5px">✅ ${z.name}</div>
-            <div style="display:inline-block;background:rgba(16,185,129,0.16);color:#a7f3d0;border:1px solid rgba(52,211,153,0.3);padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:700;margin-bottom:6px">
+            <div style="font-weight:700;color:var(--h2b-accent-green);margin-bottom:5px">✅ ${escapeHtml(z.name)}</div>
+            <div style="display:inline-block;background:var(--h2b-pill-bg);color:var(--h2b-pill-text);border:1px solid var(--h2b-pill-border);padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:700;margin-bottom:6px">
               Официально разрешено мэрией · Слой 2ГИС
             </div>
-            <div style="font-size:11px;color:#a3b5ae;margin-bottom:7px">${z.status}</div>
-            <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(52,211,153,0.24);border-radius:10px;padding:8px 10px;font-size:12px;color:#d1fae5;margin-bottom:9px">
-              <strong>🌱 Как посадить:</strong> ${z.howToPlant}
+            <div style="font-size:11px;color:var(--h2b-muted);margin-bottom:7px">${escapeHtml(z.status)}</div>
+            <div style="background:var(--h2b-callout-bg);border:1px solid var(--h2b-callout-border);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--h2b-callout-text);margin-bottom:9px">
+              <strong>🌱 Как посадить:</strong> ${escapeHtml(z.howToPlant)}
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-              <button type="button" data-approve-zone="${z.id}" style="
+              <button type="button" data-approve-zone="${escapeHtml(z.id)}" style="
                 background:#10b981;color:#042417;border:none;border-radius:8px;
                 padding:6px 11px;font-size:11px;font-weight:800;cursor:pointer;
               ">
                 🌱 Посадить здесь
               </button>
-              <a href="${z.twoGisUrl}" target="_blank" rel="noopener noreferrer" style="font-size:11px;font-weight:700;color:#6ee7b7;text-decoration:underline">
+              <a href="${escapeHtml(z.twoGisUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;font-weight:700;color:var(--h2b-accent-green);text-decoration:underline">
                 Слой в 2ГИС ↗
               </a>
             </div>
@@ -380,7 +394,7 @@ export function BishkekMap({
 
         const safeCircle = L.circle([z.lat, z.lng], {
           radius: z.radiusMeters,
-          color: '#34d399',
+          color: '#10b981',
           weight: 2,
           dashArray: '6 4',
           fillColor: '#10b981',
@@ -407,12 +421,12 @@ export function BishkekMap({
         });
         marker.bindPopup(`
           <div style="min-width:225px">
-            <div style="font-weight:700;color:#6ee7b7;margin-bottom:4px">🌱 ${n.name}</div>
-            <div style="font-size:12px;color:#e6f0ec;margin-bottom:2px"><strong>Адрес:</strong> ${n.address} (${n.district})</div>
-            <div style="font-size:12px;color:#a3b5ae;margin-bottom:2px"><strong>График:</strong> ${n.workingHours}</div>
-            <div style="font-size:12px;color:#a3b5ae;margin-bottom:6px"><strong>Семена:</strong> ${n.availableSeeds}</div>
-            <div style="display:inline-block;background:rgba(16,185,129,0.16);color:#a7f3d0;border:1px solid rgba(52,211,153,0.28);padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:600">
-              Партнёр: ${n.sponsorName}
+            <div style="font-weight:700;color:var(--h2b-accent-green);margin-bottom:4px">🌱 ${escapeHtml(n.name)}</div>
+            <div style="font-size:12px;color:var(--h2b-text);margin-bottom:2px"><strong>Адрес:</strong> ${escapeHtml(n.address)} (${escapeHtml(n.district)})</div>
+            <div style="font-size:12px;color:var(--h2b-muted);margin-bottom:2px"><strong>График:</strong> ${escapeHtml(n.workingHours)}</div>
+            <div style="font-size:12px;color:var(--h2b-muted);margin-bottom:6px"><strong>Семена:</strong> ${escapeHtml(n.availableSeeds)}</div>
+            <div style="display:inline-block;background:var(--h2b-pill-bg);color:var(--h2b-pill-text);border:1px solid var(--h2b-pill-border);padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:600">
+              Партнёр: ${escapeHtml(n.sponsorName)}
             </div>
           </div>
         `);
@@ -428,10 +442,10 @@ export function BishkekMap({
         });
         marker.bindPopup(`
           <div style="min-width:205px">
-            <div style="font-weight:700;color:#5eead4;margin-bottom:4px">🌳 ${p.plantName}</div>
-            <div style="font-size:12px;color:#e6f0ec;margin-bottom:2px"><strong>Кто посадил:</strong> ${p.authorName}</div>
-            <div style="font-size:12px;color:#a3b5ae;margin-bottom:3px"><strong>Район:</strong> ${p.district}</div>
-            <div style="font-size:12px;color:#9fb2aa">${p.comment || ''}</div>
+            <div style="font-weight:700;color:var(--h2b-accent-teal);margin-bottom:4px">🌳 ${escapeHtml(p.plantName)}</div>
+            <div style="font-size:12px;color:var(--h2b-text);margin-bottom:2px"><strong>Кто посадил:</strong> ${escapeHtml(p.authorName)}</div>
+            <div style="font-size:12px;color:var(--h2b-muted);margin-bottom:3px"><strong>Район:</strong> ${escapeHtml(p.district)}</div>
+            <div style="font-size:12px;color:var(--h2b-muted)">${escapeHtml(p.comment || '')}</div>
           </div>
         `);
         marker.addTo(plantings);
@@ -442,13 +456,16 @@ export function BishkekMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !focusedNurseryRequest?.id) return;
-    if (!showNurseries) setShowNurseries(true);
-    const marker = nurseryMarkersRef.current.get(focusedNurseryRequest.id);
-    if (marker) {
-      map.flyTo(marker.getLatLng(), 13.5, { duration: 0.7 });
-      marker.openPopup();
-    }
-  }, [focusedNurseryRequest, showNurseries]);
+    setShowNurseries(true);
+    const timer = setTimeout(() => {
+      const marker = nurseryMarkersRef.current.get(focusedNurseryRequest.id);
+      if (marker) {
+        map.flyTo(marker.getLatLng(), 13.5, { duration: 0.7 });
+        marker.openPopup();
+      }
+    }, 30);
+    return () => clearTimeout(timer);
+  }, [focusedNurseryRequest]);
 
   useEffect(() => {
     const draftLayer = layersRef.current.draft;
@@ -518,7 +535,7 @@ export function BishkekMap({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#6E837B]">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#6E837B]">
             <Layers className="h-3.5 w-3.5" /> Слои карты:
           </span>
           <button
@@ -526,11 +543,11 @@ export function BishkekMap({
             onClick={() => setShowNurseries((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
               showNurseries
-                ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
-                : 'border-[#263630] bg-[#17211E] text-[#6E837B]'
+                ? 'border-green-600 bg-green-50 text-green-800 dark:border-emerald-500/40 dark:bg-emerald-500/12 dark:text-emerald-300'
+                : 'border-slate-200 bg-white text-slate-500 dark:border-[#263630] dark:bg-[#17211E] dark:text-[#6E837B]'
             }`}
           >
-            <Sprout className="h-3.5 w-3.5 text-emerald-400" />
+            <Sprout className="h-3.5 w-3.5 text-green-600 dark:text-emerald-400" />
             Питомники ({mapData?.nurseries?.length || 0})
           </button>
           <button
@@ -538,11 +555,11 @@ export function BishkekMap({
             onClick={() => setShowApproved((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
               showApproved
-                ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
-                : 'border-[#263630] bg-[#17211E] text-[#6E837B]'
+                ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-emerald-400/45 dark:bg-emerald-500/15 dark:text-emerald-200'
+                : 'border-slate-200 bg-white text-slate-500 dark:border-[#263630] dark:bg-[#17211E] dark:text-[#6E837B]'
             }`}
           >
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             Разрешённые зоны посадки (мэрия / слой 2ГИС) ({APPROVED_PLANTING_ZONES.length})
           </button>
           <button
@@ -550,11 +567,11 @@ export function BishkekMap({
             onClick={() => setShowSmog((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
               showSmog
-                ? 'border-rose-400/40 bg-rose-500/12 text-rose-300'
-                : 'border-[#263630] bg-[#17211E] text-[#6E837B]'
+                ? 'border-rose-500 bg-rose-50 text-rose-800 dark:border-rose-400/40 dark:bg-rose-500/12 dark:text-rose-300'
+                : 'border-slate-200 bg-white text-slate-500 dark:border-[#263630] dark:bg-[#17211E] dark:text-[#6E837B]'
             }`}
           >
-            <Wind className="h-3.5 w-3.5 text-rose-400" />
+            <Wind className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400" />
             Зоны смога PM2.5 · MoveGreen ({mapData?.smogZones?.length || 0})
           </button>
           <button
@@ -562,11 +579,11 @@ export function BishkekMap({
             onClick={() => setShowPlantings((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
               showPlantings
-                ? 'border-teal-400/40 bg-teal-500/12 text-teal-300'
-                : 'border-[#263630] bg-[#17211E] text-[#6E837B]'
+                ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400/40 dark:bg-teal-500/12 dark:text-teal-300'
+                : 'border-slate-200 bg-white text-slate-500 dark:border-[#263630] dark:bg-[#17211E] dark:text-[#6E837B]'
             }`}
           >
-            <Trees className="h-3.5 w-3.5 text-teal-400" />
+            <Trees className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
             Посадки горожан ({mapData?.plantings?.length || 0})
           </button>
         </div>
@@ -575,23 +592,23 @@ export function BishkekMap({
           <button
             type="button"
             onClick={() => setDarkTiles((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#263630] bg-[#17211E] px-3 py-1 text-xs font-semibold text-[#A3B5AE] transition hover:border-emerald-500/40 hover:text-[#E6F0EC]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 transition hover:border-emerald-400 dark:border-[#263630] dark:bg-[#17211E] dark:text-[#A3B5AE] dark:hover:border-emerald-500/40 dark:hover:text-[#E6F0EC]"
           >
             {darkTiles ? (
               <>
-                <Sun className="h-3.5 w-3.5 text-amber-300" />
-                Светлая OSM
+                <Sun className="h-3.5 w-3.5 text-amber-500 dark:text-amber-300" />
+                Светлая карта
               </>
             ) : (
               <>
-                <Moon className="h-3.5 w-3.5 text-emerald-400" />
+                <Moon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 Тёмная карта
               </>
             )}
           </button>
 
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-200">
-            <MapPin className="h-3.5 w-3.5 text-emerald-400" />
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
+            <MapPin className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             {wheelActive
               ? 'Зум колёсиком активен'
               : 'Кликните по зелёной зоне или точке на карте'}
@@ -599,25 +616,25 @@ export function BishkekMap({
         </div>
       </div>
 
-      <div className="relative overflow-hidden rounded-2xl border border-[#22312C] shadow-lg shadow-black/30">
-        <div ref={containerRef} className="h-[460px] w-full bg-[#0D1311]" />
+      <div className="relative overflow-hidden rounded-2xl border border-slate-200 shadow-sm dark:border-[#22312C] dark:shadow-lg dark:shadow-black/30">
+        <div ref={containerRef} className="h-[460px] w-full bg-slate-100 dark:bg-[#0D1311]" />
 
         {draftCoords && (
-          <div className="absolute bottom-3 left-3 right-3 z-[400] mx-auto max-w-md rounded-2xl border border-emerald-500/30 bg-[#121A17]/95 p-4 text-[#E6F0EC] shadow-2xl shadow-black/70 backdrop-blur-md sm:left-auto sm:right-3">
+          <div className="absolute bottom-3 left-3 right-3 z-[400] mx-auto max-w-md rounded-2xl border border-emerald-200 bg-white/95 p-4 text-slate-900 shadow-xl backdrop-blur-md dark:border-emerald-500/30 dark:bg-[#121A17]/95 dark:text-[#E6F0EC] dark:shadow-2xl dark:shadow-black/70 sm:left-auto sm:right-3">
             <div className="mb-2 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#E6F0EC]">
-                <PlusCircle className="h-4 w-4 text-emerald-400" />
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-[#E6F0EC]">
+                <PlusCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 Отметить мою посадку здесь
               </div>
               <button
                 type="button"
                 onClick={() => setDraftCoords(null)}
-                className="rounded-lg p-1 text-[#6E837B] hover:bg-[#1A2622] hover:text-[#E6F0EC]"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:text-[#6E837B] dark:hover:bg-[#1A2622] dark:hover:text-[#E6F0EC]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mb-2 text-xs text-[#6E837B]">
+            <p className="mb-2 text-xs text-slate-500 dark:text-[#6E837B]">
               Координаты: {draftCoords.lat.toFixed(4)}, {draftCoords.lng.toFixed(4)}
             </p>
 
@@ -625,13 +642,13 @@ export function BishkekMap({
               <div
                 className={`mb-3 rounded-xl border p-2.5 text-[11px] ${
                   draftZoneCheck.isInsideSafeZone
-                    ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200'
-                    : 'border-amber-400/25 bg-amber-500/10 text-amber-200'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-200'
+                    : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-200'
                 }`}
               >
                 {draftZoneCheck.isInsideSafeZone ? (
                   <div className="flex items-start gap-1.5 font-semibold">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <span>
                       Внутри согласованной зоны мэрии ({draftZoneCheck.nearestZone.name}) — безопасно, без подземных сетей и штрафов.
                     </span>
@@ -639,7 +656,7 @@ export function BishkekMap({
                 ) : (
                   <div className="space-y-1.5">
                     <div className="flex items-start gap-1.5 font-semibold">
-                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
                       <span>
                         Точка вне муниципальных зон (ближайшая — в {draftZoneCheck.distanceMeters} м). Для города без риска коммуникаций лучше выбрать зону 2ГИС/мэрии.
                       </span>
@@ -647,7 +664,7 @@ export function BishkekMap({
                     <button
                       type="button"
                       onClick={handleSnapToSafeZone}
-                      className="rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-[#1E1403] transition hover:bg-amber-300"
+                      className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-amber-700 dark:bg-amber-400 dark:font-extrabold dark:text-[#1E1403] dark:hover:bg-amber-300"
                     >
                       Перенести в ближайшую разрешённую зону
                     </button>
@@ -659,11 +676,11 @@ export function BishkekMap({
             <form onSubmit={handleSubmitPlanting} className="space-y-2.5">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-[#A3B5AE]">Растение</label>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#A3B5AE]">Растение</label>
                   <select
                     value={formPlant}
                     onChange={(e) => setFormPlant(e.target.value)}
-                    className="w-full rounded-xl border border-[#273832] bg-[#17211E] px-2.5 py-1.5 text-xs text-[#E6F0EC] focus:border-emerald-400 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:focus:border-emerald-400"
                   >
                     {PLANT_OPTIONS.map((p) => (
                       <option key={p} value={p}>
@@ -673,11 +690,11 @@ export function BishkekMap({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-[#A3B5AE]">Район</label>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#A3B5AE]">Район</label>
                   <select
                     value={formDistrict}
                     onChange={(e) => setFormDistrict(e.target.value)}
-                    className="w-full rounded-xl border border-[#273832] bg-[#17211E] px-2.5 py-1.5 text-xs text-[#E6F0EC] focus:border-emerald-400 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:focus:border-emerald-400"
                   >
                     {(districts || []).map((d) => (
                       <option key={d.id} value={d.name}>
@@ -688,30 +705,30 @@ export function BishkekMap({
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[#A3B5AE]">Ваше имя *</label>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#A3B5AE]">Ваше имя *</label>
                 <input
                   type="text"
                   value={formAuthor}
                   onChange={(e) => setFormAuthor(e.target.value)}
                   placeholder="Например: Айбек"
-                  className="w-full rounded-xl border border-[#273832] bg-[#17211E] px-3 py-1.5 text-xs text-[#E6F0EC] placeholder:text-[#5F746C] focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:placeholder:text-[#5F746C] dark:focus:border-emerald-400"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-[#A3B5AE]">Комментарий</label>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#A3B5AE]">Комментарий</label>
                 <input
                   type="text"
                   value={formComment}
                   onChange={(e) => setFormComment(e.target.value)}
                   placeholder="Посадили в разрешённой зоне после покупки в партнёрском сервисе"
-                  className="w-full rounded-xl border border-[#273832] bg-[#17211E] px-3 py-1.5 text-xs text-[#E6F0EC] placeholder:text-[#5F746C] focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:placeholder:text-[#5F746C] dark:focus:border-emerald-400"
                 />
               </div>
-              {submitError && <p className="text-xs font-medium text-rose-300">{submitError}</p>}
+              {submitError && <p className="text-xs font-medium text-rose-600 dark:text-rose-300">{submitError}</p>}
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-[#042417] shadow-sm transition hover:bg-emerald-400 disabled:opacity-60"
+                className="w-full rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60 dark:bg-emerald-500 dark:font-extrabold dark:text-[#042417] dark:hover:bg-emerald-400"
               >
                 {submitting ? 'Сохраняем на карте...' : 'Добавить посадку на карту Бишкека'}
               </button>

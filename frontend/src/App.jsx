@@ -11,12 +11,14 @@ import {
   Droplets,
   Leaf,
   MapPin,
+  Moon,
   Plus,
   QrCode,
   ShieldCheck,
   Sparkles,
   Sprout,
   Store,
+  Sun,
   Trees,
   Wind,
   X,
@@ -35,28 +37,44 @@ import { BishkekMap } from './components/BishkekMap';
 
 const SEED_COST_POINTS = 45;
 const LOCAL_PLANTINGS_KEY = 'h2b_user_plantings_v1';
+const THEME_STORAGE_KEY = 'h2b_theme';
 
-// Desaturated luminous dark-surface accents (avoids red-green chromostereopsis & neon glare)
 const IMPACT_STYLES = {
   HIGH_IMPACT: {
-    badge: 'bg-rose-500/15 text-rose-300 border-rose-400/30',
-    panel: 'border-rose-400/25 bg-gradient-to-br from-[#231417] via-[#121917] to-[#1C1412]',
-    accent: 'text-rose-300',
+    badge:
+      'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-400/30',
+    panel:
+      'border-rose-200 bg-gradient-to-br from-rose-50/90 via-white to-orange-50/60 dark:border-rose-400/25 dark:from-[#231417] dark:via-[#121917] dark:to-[#1C1412]',
+    accent: 'text-rose-700 dark:text-rose-300',
     icon: AlertTriangle,
   },
   NEUTRAL: {
-    badge: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
-    panel: 'border-amber-400/25 bg-gradient-to-br from-[#211C12] via-[#121917] to-[#191711]',
-    accent: 'text-amber-300',
+    badge:
+      'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30',
+    panel:
+      'border-amber-200 bg-gradient-to-br from-amber-50/80 via-white to-yellow-50/50 dark:border-amber-400/25 dark:from-[#211C12] dark:via-[#121917] dark:to-[#191711]',
+    accent: 'text-amber-700 dark:text-amber-300',
     icon: Sparkles,
   },
   ECO_FRIENDLY: {
-    badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30',
-    panel: 'border-emerald-500/30 bg-gradient-to-br from-[#10241C] via-[#121917] to-[#0E1E18]',
-    accent: 'text-emerald-300',
+    badge:
+      'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30',
+    panel:
+      'border-emerald-300 bg-gradient-to-br from-emerald-50 via-white to-green-50 dark:border-emerald-500/30 dark:from-[#10241C] dark:via-[#121917] dark:to-[#0E1E18]',
+    accent: 'text-emerald-700 dark:text-emerald-300',
     icon: CheckCircle2,
   },
 };
+
+function getInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'dark';
+}
 
 function formatPrice(value) {
   if (value == null) return '0';
@@ -135,6 +153,9 @@ function mergePlantings(serverPlantings, localPlantings) {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState(getInitialTheme);
+  const isDark = theme === 'dark';
+
   const [initialLoading, setInitialLoading] = useState(true);
   const [listings, setListings] = useState([]);
   const [selectedListing, setSelectedListing] = useState(null);
@@ -165,10 +186,29 @@ export default function App() {
   const [showApiModal, setShowApiModal] = useState(false);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
+  const initialCreditedRef = useRef(false);
   const ribbonRef = useRef(null);
   const seedsSectionRef = useRef(null);
   const couponRef = useRef(null);
   const mapSectionRef = useRef(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme, isDark]);
+
+  useEffect(() => {
+    if (!showApiModal) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowApiModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showApiModal]);
 
   useEffect(() => {
     async function bootstrap() {
@@ -219,15 +259,11 @@ export default function App() {
         if (!cancelled) {
           setEcoResult(res);
           const key = getListingKey(selectedListing);
-          setCreditedKeys((prev) => {
-            if (prev.size === 0 && !prev.has(key)) {
-              const next = new Set(prev);
-              next.add(key);
-              setGreenPointsTotal((pts) => pts + res.ecoPoints);
-              return next;
-            }
-            return prev;
-          });
+          if (!initialCreditedRef.current) {
+            initialCreditedRef.current = true;
+            setCreditedKeys(new Set([key]));
+            setGreenPointsTotal((pts) => pts + res.ecoPoints);
+          }
         }
       } catch (err) {
         if (!cancelled) setApiError(err.message);
@@ -376,50 +412,54 @@ const res = await fetch('https://help2bishkek-backend.vercel.app/api/eco/analyze
 });
 const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
 
-  function handleCopySnippet() {
-    navigator.clipboard?.writeText(integrationSnippet);
-    setCopiedSnippet(true);
-    setTimeout(() => setCopiedSnippet(false), 1800);
+  async function handleCopySnippet() {
+    try {
+      await navigator.clipboard?.writeText(integrationSnippet);
+      setCopiedSnippet(true);
+      setTimeout(() => setCopiedSnippet(false), 1800);
+    } catch {
+      // ignore clipboard permission errors
+    }
   }
 
   const impactStyle = IMPACT_STYLES[ecoResult?.impactClass] || IMPACT_STYLES.NEUTRAL;
   const ImpactIcon = impactStyle.icon;
 
   return (
-    <div className="min-h-screen bg-[#0B100E] text-[#E6F0EC]">
+    <div className="min-h-screen bg-[#F5F7F6] text-slate-900 transition-colors duration-200 dark:bg-[#0B100E] dark:text-[#E6F0EC]">
       {/* Sticky H2B Universal Eco-Widget Header */}
-      <header className="sticky top-0 z-50 border-b border-[#1E2C27] bg-[#0E1512]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-50 border-b border-emerald-100 bg-white/95 backdrop-blur-md transition-colors dark:border-[#1E2C27] dark:bg-[#0E1512]/90">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-400/30">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#16A34A] text-white shadow-sm dark:bg-emerald-500/15 dark:text-emerald-400 dark:shadow-none dark:ring-1 dark:ring-emerald-400/30">
               <Leaf className="h-5 w-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-lg font-extrabold tracking-tight text-[#E6F0EC]">
-                  H2B <span className="text-emerald-400">· Universal Eco-Widget</span>
+                <span className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-[#E6F0EC]">
+                  H2B <span className="text-[#16A34A] dark:text-emerald-400">· Universal Eco-Widget</span>
                 </span>
-                <span className="hidden rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 sm:inline-block">
+                <span className="hidden rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:border dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300 sm:inline-block">
                   API для Бирге+ / Азия · Green Nexus / Elite House · Маркетплейсы
                 </span>
               </div>
-              <p className="text-xs text-[#6E837B]">
+              <p className="text-xs text-slate-500 dark:text-[#6E837B]">
                 Универсальный эко-виджет: ML-оценка покупки → бесплатные саженцы и безопасные зоны посадки в Бишкеке
               </p>
             </div>
           </div>
 
-          <nav className="hidden items-center gap-1.5 text-xs font-semibold text-[#A3B5AE] lg:flex">
-            <a href="#step-1" className="rounded-full px-3 py-1.5 transition hover:bg-[#17211E] hover:text-emerald-300">
+          <nav className="hidden items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-[#A3B5AE] xl:flex">
+            <a href="#step-1" className="rounded-full px-3 py-1.5 transition hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-[#17211E] dark:hover:text-emerald-300">
               1. Покупка
             </a>
-            <a href="#step-2" className="rounded-full px-3 py-1.5 transition hover:bg-[#17211E] hover:text-emerald-300">
+            <a href="#step-2" className="rounded-full px-3 py-1.5 transition hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-[#17211E] dark:hover:text-emerald-300">
               2. Эко-паспорт ML
             </a>
-            <a href="#step-3" className="rounded-full px-3 py-1.5 transition hover:bg-[#17211E] hover:text-emerald-300">
+            <a href="#step-3" className="rounded-full px-3 py-1.5 transition hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-[#17211E] dark:hover:text-emerald-300">
               3. Подбор семян
             </a>
-            <a href="#step-4" className="rounded-full px-3 py-1.5 transition hover:bg-[#17211E] hover:text-emerald-300">
+            <a href="#step-4" className="rounded-full px-3 py-1.5 transition hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-[#17211E] dark:hover:text-emerald-300">
               4. Карта Бишкека
             </a>
           </nav>
@@ -427,18 +467,38 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setShowApiModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#273832] bg-[#151F1C] px-3 py-1.5 text-xs font-bold text-[#C8DAD3] transition hover:border-emerald-400/50 hover:text-emerald-300"
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              aria-label="Переключить тему сайта"
+              title={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-[#273832] dark:bg-[#151F1C] dark:text-[#C8DAD3] dark:hover:border-emerald-400/50 dark:hover:text-emerald-300"
             >
-              <Code2 className="h-3.5 w-3.5 text-emerald-400" />
+              {isDark ? (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-amber-400" />
+                  <span className="hidden sm:inline">Светлая</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="hidden sm:inline">Тёмная</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowApiModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-[#273832] dark:bg-[#151F1C] dark:text-[#C8DAD3] dark:hover:border-emerald-400/50 dark:hover:text-emerald-300"
+            >
+              <Code2 className="h-3.5 w-3.5 text-[#16A34A] dark:text-emerald-400" />
               <span className="hidden sm:inline">API для партнёров</span>
               <span className="sm:hidden">API</span>
             </button>
 
-            <div className="flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-3.5 py-1.5">
-              <Award className="h-4 w-4 text-emerald-400" />
-              <span className="text-xs font-semibold text-emerald-200">
-                Кошелёк: <strong className="text-sm font-extrabold text-emerald-300">{greenPointsTotal}</strong> б.
+            <div className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 dark:border-emerald-500/30 dark:bg-emerald-500/12">
+              <Award className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                Кошелёк: <strong className="text-sm font-extrabold dark:text-emerald-300">{greenPointsTotal}</strong> б.
               </span>
             </div>
           </div>
@@ -447,9 +507,9 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
 
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:py-8">
         {apiError && (
-          <div className="flex items-center justify-between rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          <div className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-200">
             <span>{apiError}</span>
-            <button type="button" onClick={() => setApiError('')} className="p-1 text-rose-300 hover:text-rose-100">
+            <button type="button" onClick={() => setApiError('')} className="p-1 text-rose-500 dark:text-rose-300">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -459,10 +519,10 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
         <section id="step-1" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                 Шаг 1 · Демо-покупка в партнёрском приложении
               </span>
-              <h1 className="text-xl font-extrabold text-[#E6F0EC] sm:text-2xl">
+              <h1 className="text-xl font-extrabold text-slate-900 dark:text-[#E6F0EC] sm:text-2xl">
                 Выберите пример покупки в партнёрском сервисе или введите свой
               </h1>
             </div>
@@ -472,7 +532,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                   type="button"
                   onClick={() => scrollRibbon(-1)}
                   aria-label="Прокрутить влево"
-                  className="rounded-xl border border-[#24342E] bg-[#131C19] p-2 text-[#A3B5AE] transition hover:border-emerald-400/45 hover:text-emerald-300"
+                  className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-[#24342E] dark:bg-[#131C19] dark:text-[#A3B5AE] dark:hover:border-emerald-400/45 dark:hover:text-emerald-300"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -480,7 +540,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                   type="button"
                   onClick={() => scrollRibbon(1)}
                   aria-label="Прокрутить вправо"
-                  className="rounded-xl border border-[#24342E] bg-[#131C19] p-2 text-[#A3B5AE] transition hover:border-emerald-400/45 hover:text-emerald-300"
+                  className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-[#24342E] dark:bg-[#131C19] dark:text-[#A3B5AE] dark:hover:border-emerald-400/45 dark:hover:text-emerald-300"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -488,7 +548,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
               <button
                 type="button"
                 onClick={() => setShowCustomForm((v) => !v)}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-extrabold text-[#042417] shadow-sm transition hover:bg-emerald-400"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#16A34A] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-green-700 dark:bg-emerald-500 dark:font-extrabold dark:text-[#042417] dark:hover:bg-emerald-400"
               >
                 <Plus className="h-4 w-4" />
                 {showCustomForm ? 'Скрыть форму' : 'Проверить свою покупку / чек'}
@@ -499,14 +559,14 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
           {showCustomForm && (
             <form
               onSubmit={handleCustomSubmit}
-              className="rounded-2xl border border-emerald-500/30 bg-[#111816] p-5 shadow-lg shadow-black/30"
+              className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm dark:border-emerald-500/30 dark:bg-[#111816] dark:shadow-lg dark:shadow-black/30"
             >
-              <h2 className="mb-3 text-sm font-bold text-[#E6F0EC]">
+              <h2 className="mb-3 text-sm font-bold text-slate-900 dark:text-[#E6F0EC]">
                 Демо-пример покупки в партнёрском приложении
               </h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-[#A3B5AE]">
+                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[#A3B5AE]">
                     Название товара или чека *
                   </label>
                   <input
@@ -514,11 +574,11 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
                     placeholder="Например: Корзина Азия в шоппере или Электрокотёл без угля"
-                    className="w-full rounded-xl border border-[#273832] bg-[#17211E] px-3 py-2 text-sm text-[#E6F0EC] placeholder:text-[#5F746C] focus:border-emerald-400 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:placeholder:text-[#5F746C] dark:focus:border-emerald-400"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#A3B5AE]">
+                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[#A3B5AE]">
                     Сумма (сом KGS) *
                   </label>
                   <input
@@ -526,13 +586,13 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                     min="0"
                     value={customPrice}
                     onChange={(e) => setCustomPrice(e.target.value)}
-                    className="w-full rounded-xl border border-[#273832] bg-[#17211E] px-3 py-2 text-sm text-[#E6F0EC] focus:border-emerald-400 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:focus:border-emerald-400"
                   />
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-[#A3B5AE]">
+                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[#A3B5AE]">
                     Описание для ML-модели *
                   </label>
                   <textarea
@@ -540,17 +600,17 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                     value={customDesc}
                     onChange={(e) => setCustomDesc(e.target.value)}
                     placeholder="Опишите состав покупки, количество (тонны/мешки), материал или отсутствие пластика..."
-                    className="w-full rounded-xl border border-[#273832] bg-[#17211E] px-3 py-2 text-sm text-[#E6F0EC] placeholder:text-[#5F746C] focus:border-emerald-400 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:placeholder:text-[#5F746C] dark:focus:border-emerald-400"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#A3B5AE]">
+                  <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[#A3B5AE]">
                     Район Бишкека
                   </label>
                   <select
                     value={customDistrict}
                     onChange={(e) => setCustomDistrict(e.target.value)}
-                    className="w-full rounded-xl border border-[#273832] bg-[#17211E] px-3 py-2 text-sm text-[#E6F0EC] focus:border-emerald-400 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:focus:border-emerald-400"
                   >
                     {districts.map((d) => (
                       <option key={d.id} value={d.name}>
@@ -560,11 +620,11 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                   </select>
                 </div>
               </div>
-              {customError && <p className="mt-2 text-xs font-semibold text-rose-300">{customError}</p>}
+              {customError && <p className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-300">{customError}</p>}
               <div className="mt-4 flex justify-end">
                 <button
                   type="submit"
-                  className="rounded-xl bg-emerald-500 px-5 py-2 text-sm font-extrabold text-[#042417] transition hover:bg-emerald-400"
+                  className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-bold text-white transition hover:bg-slate-800 dark:bg-emerald-500 dark:font-extrabold dark:text-[#042417] dark:hover:bg-emerald-400"
                 >
                   Показать карточку и рассчитать CO₂
                 </button>
@@ -575,15 +635,15 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
           {/* Horizontal Ribbon of Demo Purchases */}
           {initialLoading ? (
             <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-300">
-                <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
+              <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 dark:border dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300">
+                <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent dark:border-emerald-400 dark:border-t-transparent" />
                 Подключаемся к облачному ML-контейнеру H2B (ONNX Runtime)...
               </div>
               <div className="flex gap-3 overflow-hidden">
                 {[1, 2, 3, 4].map((n) => (
                   <div
                     key={n}
-                    className="h-20 w-64 shrink-0 animate-pulse rounded-2xl border border-[#202E29] bg-[#131C19] p-3"
+                    className="h-20 w-64 shrink-0 animate-pulse rounded-2xl border border-slate-200 bg-white p-3 dark:border-[#202E29] dark:bg-[#131C19]"
                   />
                 ))}
               </div>
@@ -600,17 +660,17 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                     onClick={() => setSelectedListing(item)}
                     className={`flex w-64 shrink-0 items-center gap-3 rounded-2xl border p-3 text-left transition ${
                       active
-                        ? 'border-emerald-400/60 bg-[#15241F] ring-2 ring-emerald-400/20'
-                        : 'border-[#202E29] bg-[#111816] hover:border-emerald-500/35 hover:bg-[#151F1C]'
+                        ? 'border-[#16A34A] bg-emerald-50/70 ring-2 ring-[#16A34A]/20 dark:border-emerald-400/60 dark:bg-[#15241F] dark:ring-emerald-400/20'
+                        : 'border-slate-200 bg-white hover:border-emerald-300 dark:border-[#202E29] dark:bg-[#111816] dark:hover:border-emerald-500/35 dark:hover:bg-[#151F1C]'
                     }`}
                   >
                     <ListingVisual imageKey={item.imageUrl} category={item.category} compact />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-[#E6F0EC]">{item.title}</p>
-                      <p className="text-xs font-extrabold text-emerald-400">
+                      <p className="truncate text-sm font-bold text-slate-900 dark:text-[#E6F0EC]">{item.title}</p>
+                      <p className="text-xs font-extrabold text-[#16A34A] dark:text-emerald-400">
                         {formatPrice(item.priceKgs)} сом
                       </p>
-                      <p className="truncate text-[11px] text-[#6E837B]">{item.sellerName}</p>
+                      <p className="truncate text-[11px] text-slate-500 dark:text-[#6E837B]">{item.sellerName}</p>
                     </div>
                   </button>
                 );
@@ -622,43 +682,43 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
         {/* STEP 2: Partner Purchase Card + Native AI Eco-Passport Widget */}
         {initialLoading ? (
           <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="h-80 animate-pulse rounded-3xl border border-[#202E29] bg-[#111816] lg:col-span-5" />
-            <div className="h-80 animate-pulse rounded-3xl border border-[#202E29] bg-[#111816] lg:col-span-7" />
+            <div className="h-80 animate-pulse rounded-3xl border border-slate-200 bg-white dark:border-[#202E29] dark:bg-[#111816] lg:col-span-5" />
+            <div className="h-80 animate-pulse rounded-3xl border border-emerald-100 bg-white dark:border-[#202E29] dark:bg-[#111816] lg:col-span-7" />
           </section>
         ) : (
           selectedListing && (
             <section id="step-2" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               {/* Partner Product Card */}
-              <div className="rounded-3xl border border-[#202E29] bg-[#111816] p-5 shadow-lg shadow-black/25 lg:col-span-5">
+              <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#202E29] dark:bg-[#111816] dark:shadow-lg dark:shadow-black/25 lg:col-span-5">
                 <ListingVisual imageKey={selectedListing.imageUrl} category={selectedListing.category} />
 
                 <div className="mt-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <span className="inline-block rounded-full border border-[#273832] bg-[#17211E] px-2.5 py-0.5 text-[11px] font-semibold text-[#A3B5AE]">
+                      <span className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:border dark:border-[#273832] dark:bg-[#17211E] dark:text-[#A3B5AE]">
                         {selectedListing.category}
                       </span>
-                      <h2 className="mt-1.5 text-xl font-extrabold text-[#E6F0EC]">
+                      <h2 className="mt-1.5 text-xl font-extrabold text-slate-900 dark:text-[#E6F0EC]">
                         {selectedListing.title}
                       </h2>
                     </div>
                     <div className="shrink-0 text-right">
-                      <div className="text-xl font-black text-emerald-400">
+                      <div className="text-xl font-black text-[#16A34A] dark:text-emerald-400">
                         {formatPrice(selectedListing.priceKgs)} сом
                       </div>
-                      <div className="text-[11px] text-[#6E837B]">Демо партнёра · Бишкек</div>
+                      <div className="text-[11px] text-slate-400 dark:text-[#6E837B]">Демо партнёра · Бишкек</div>
                     </div>
                   </div>
 
-                  <p className="text-sm leading-relaxed text-[#A3B5AE]">{selectedListing.description}</p>
+                  <p className="text-sm leading-relaxed text-slate-600 dark:text-[#A3B5AE]">{selectedListing.description}</p>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1E2C27] pt-3 text-xs text-[#6E837B]">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-[#C8DAD3]">
-                      <MapPin className="h-3.5 w-3.5 text-emerald-400" />
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-[#1E2C27] dark:text-[#6E837B]">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-[#C8DAD3]">
+                      <MapPin className="h-3.5 w-3.5 text-[#16A34A] dark:text-emerald-400" />
                       {selectedListing.district}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 font-medium text-[#C8DAD3]">
-                      <Store className="h-3.5 w-3.5 text-[#6E837B]" />
+                    <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-[#C8DAD3]">
+                      <Store className="h-3.5 w-3.5 text-slate-400 dark:text-[#6E837B]" />
                       {selectedListing.sellerName}
                     </span>
                   </div>
@@ -666,26 +726,26 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
               </div>
 
               {/* Native AI Eco-Passport Widget */}
-              <div className={`flex flex-col justify-between rounded-3xl border p-6 shadow-lg shadow-black/25 lg:col-span-7 ${impactStyle.panel}`}>
+              <div className={`flex flex-col justify-between rounded-3xl border p-6 shadow-sm dark:shadow-lg dark:shadow-black/25 lg:col-span-7 ${impactStyle.panel}`}>
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-[#0D1412] shadow-sm">
-                        <Cpu className="h-4 w-4 text-emerald-400" />
+                      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white shadow-sm dark:border dark:border-white/10 dark:bg-[#0D1412]">
+                        <Cpu className="h-4 w-4 text-[#16A34A] dark:text-emerald-400" />
                       </div>
                       <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#6E837B]">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#6E837B]">
                           Шаг 2 · Нативный виджет
                         </span>
-                        <h3 className="text-base font-extrabold text-[#E6F0EC]">
+                        <h3 className="text-base font-extrabold text-slate-900 dark:text-[#E6F0EC]">
                           H2B Эко-паспорт покупки
                         </h3>
                       </div>
                     </div>
 
                     {ecoResult && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-[#0D1412]/80 px-2.5 py-1 text-[11px] font-semibold text-[#A3B5AE]">
-                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:border-white/10 dark:bg-[#0D1412]/80 dark:text-[#A3B5AE]">
+                        <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A] dark:text-emerald-400" />
                         {ecoResult.modelSource === 'ONNX_ML' ? 'ONNX ML (TF-IDF + LogReg/Ridge)' : 'Heuristic'}
                         {' · '}
                         {Math.round((ecoResult.confidence || 0.8) * 100)}%
@@ -694,8 +754,8 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                   </div>
 
                   {ecoLoading || !ecoResult ? (
-                    <div className="mt-8 flex items-center gap-3 text-sm font-medium text-[#A3B5AE]">
-                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
+                    <div className="mt-8 flex items-center gap-3 text-sm font-medium text-slate-500 dark:text-[#A3B5AE]">
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent dark:border-emerald-400 dark:border-t-transparent" />
                       ML-модель оценивает углеродный след покупки...
                     </div>
                   ) : (
@@ -707,55 +767,55 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                           <ImpactIcon className="h-4 w-4" />
                           {ecoResult.impactLabelRu}
                         </span>
-                        <span className="text-xs font-medium text-[#7D948B]">
+                        <span className="text-xs font-medium text-slate-500 dark:text-[#7D948B]">
                           Класс:{' '}
-                          <code className="rounded border border-white/10 bg-[#0D1412]/80 px-1.5 py-0.5 font-mono text-[#C8DAD3]">
+                          <code className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-slate-700 dark:border dark:border-white/10 dark:bg-[#0D1412]/80 dark:text-[#C8DAD3]">
                             {ecoResult.impactClass}
                           </code>
                         </span>
                       </div>
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <div className="rounded-2xl border border-white/[0.07] bg-[#0D1412]/75 p-4">
-                          <div className="text-xs font-medium text-[#7D948B]">Оценка следа CO₂</div>
+                        <div className="rounded-2xl border border-white bg-white/85 p-4 shadow-xs dark:border-white/[0.07] dark:bg-[#0D1412]/75 dark:shadow-none">
+                          <div className="text-xs font-medium text-slate-500 dark:text-[#7D948B]">Оценка следа CO₂</div>
                           <div className={`mt-1 text-2xl font-black ${impactStyle.accent}`}>
                             {ecoResult.co2Kg > 0 ? `+${ecoResult.co2Kg}` : ecoResult.co2Kg} кг
                           </div>
-                          <div className="mt-0.5 text-[11px] text-[#6E837B]">
+                          <div className="mt-0.5 text-[11px] text-slate-400 dark:text-[#6E837B]">
                             {ecoResult.co2Kg < 0 ? 'предотвращённый выброс' : 'выбросы цикла'}
                           </div>
                         </div>
 
-                        <div className="rounded-2xl border border-white/[0.07] bg-[#0D1412]/75 p-4">
-                          <div className="text-xs font-medium text-[#7D948B]">Зелёные баллы H2B</div>
-                          <div className="mt-1 text-2xl font-black text-emerald-400">
+                        <div className="rounded-2xl border border-white bg-white/85 p-4 shadow-xs dark:border-white/[0.07] dark:bg-[#0D1412]/75 dark:shadow-none">
+                          <div className="text-xs font-medium text-slate-500 dark:text-[#7D948B]">Зелёные баллы H2B</div>
+                          <div className="mt-1 text-2xl font-black text-[#16A34A] dark:text-emerald-400">
                             +{ecoResult.ecoPoints}
                           </div>
-                          <div className="mt-0.5 text-[11px] text-[#6E837B]">
+                          <div className="mt-0.5 text-[11px] text-slate-400 dark:text-[#6E837B]">
                             обмен на семена: {SEED_COST_POINTS} б.
                           </div>
                         </div>
 
-                        <div className="rounded-2xl border border-white/[0.07] bg-[#0D1412]/75 p-4">
-                          <div className="text-xs font-medium text-[#7D948B]">Эквивалент деревьев</div>
-                          <div className="mt-1 flex items-center gap-1.5 text-2xl font-black text-[#E6F0EC]">
-                            <Trees className="h-5 w-5 text-emerald-400" />
+                        <div className="rounded-2xl border border-white bg-white/85 p-4 shadow-xs dark:border-white/[0.07] dark:bg-[#0D1412]/75 dark:shadow-none">
+                          <div className="text-xs font-medium text-slate-500 dark:text-[#7D948B]">Эквивалент деревьев</div>
+                          <div className="mt-1 flex items-center gap-1.5 text-2xl font-black text-slate-800 dark:text-[#E6F0EC]">
+                            <Trees className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                             {ecoResult.equivalentTrees}
                           </div>
-                          <div className="mt-0.5 text-[11px] text-[#6E837B]">
+                          <div className="mt-0.5 text-[11px] text-slate-400 dark:text-[#6E837B]">
                             годовая работа саженцев
                           </div>
                         </div>
                       </div>
 
-                      <p className="rounded-2xl border border-white/[0.07] bg-[#0D1412]/70 p-4 text-sm leading-relaxed text-[#C2D4CD]">
+                      <p className="rounded-2xl border border-white/80 bg-white/80 p-4 text-sm leading-relaxed text-slate-700 dark:border-white/[0.07] dark:bg-[#0D1412]/70 dark:text-[#C2D4CD]">
                         {ecoResult.explanation}
                       </p>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-4 dark:border-white/10">
                   {ecoResult && (
                     <button
                       type="button"
@@ -763,8 +823,8 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                       onClick={handleCreditCurrentPurchase}
                       className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
                         currentListingCredited
-                          ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
-                          : 'border-emerald-400/50 bg-[#0D1412] text-emerald-300 hover:bg-emerald-500/15'
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300'
+                          : 'border-emerald-600 bg-white text-emerald-700 hover:bg-emerald-50 dark:border-emerald-400/50 dark:bg-[#0D1412] dark:text-emerald-300 dark:hover:bg-emerald-500/15'
                       }`}
                     >
                       <CheckCircle2 className="h-4 w-4" />
@@ -777,7 +837,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                   <button
                     type="button"
                     onClick={handleGoToSeeds}
-                    className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-[#042417] shadow-md shadow-emerald-950/50 transition hover:bg-emerald-400"
+                    className="inline-flex items-center gap-2 rounded-2xl bg-[#16A34A] px-5 py-3 text-sm font-extrabold text-white shadow-md shadow-green-600/20 transition hover:bg-green-700 dark:bg-emerald-500 dark:text-[#042417] dark:shadow-emerald-950/50 dark:hover:bg-emerald-400"
                   >
                     <Sprout className="h-4 w-4" />
                     Получить бесплатные семена для Бишкека
@@ -792,26 +852,26 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
         <section
           id="step-3"
           ref={seedsSectionRef}
-          className="rounded-3xl border border-[#202E29] bg-[#111816] p-6 shadow-lg shadow-black/25"
+          className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#202E29] dark:bg-[#111816] dark:shadow-lg dark:shadow-black/25"
         >
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                 Шаг 3 · Умный подбор под Бишкек
               </span>
-              <h2 className="mt-0.5 text-xl font-extrabold text-[#E6F0EC]">
+              <h2 className="mt-0.5 text-xl font-extrabold text-slate-900 dark:text-[#E6F0EC]">
                 Подберите бесплатные семена и саженцы под ваш район
               </h2>
             </div>
 
             <div className="w-full sm:w-80">
-              <label className="mb-1 block text-xs font-semibold text-[#A3B5AE]">
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[#A3B5AE]">
                 Выберите район Бишкека (данные мониторинга MoveGreen)
               </label>
               <select
                 value={selectedDistrict}
                 onChange={(e) => setSelectedDistrict(e.target.value)}
-                className="w-full rounded-xl border border-[#273832] bg-[#17211E] px-3.5 py-2.5 text-sm font-semibold text-[#E6F0EC] focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#16A34A] focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:focus:border-emerald-400"
               >
                 {districts.map((d) => (
                   <option key={d.id} value={d.name}>
@@ -823,31 +883,31 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
           </div>
 
           {activeDistrictMeta && (
-            <div className="mt-4 flex flex-wrap gap-3 rounded-2xl border border-[#1E2C27] bg-[#0D1412] p-3.5 text-xs text-[#C2D4CD]">
-              <span className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-[#23332D] bg-[#151F1C] px-3 py-1.5 font-semibold">
-                <Wind className="h-3.5 w-3.5 text-amber-300" />
-                Зимний индекс PM2.5: <strong className="text-[#E6F0EC]">{activeDistrictMeta.pm25Level} мкг/м³</strong>
-                <span className="text-[11px] font-medium text-emerald-300">(данные мониторинга MoveGreen)</span>
+            <div className="mt-4 flex flex-wrap gap-3 rounded-2xl bg-slate-50 p-3.5 text-xs text-slate-700 dark:border dark:border-[#1E2C27] dark:bg-[#0D1412] dark:text-[#C2D4CD]">
+              <span className="inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 font-semibold shadow-2xs dark:border dark:border-[#23332D] dark:bg-[#151F1C] dark:shadow-none">
+                <Wind className="h-3.5 w-3.5 text-orange-500 dark:text-amber-300" />
+                Зимний индекс PM2.5: <strong className="dark:text-[#E6F0EC]">{activeDistrictMeta.pm25Level} мкг/м³</strong>
+                <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">(данные мониторинга MoveGreen)</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#23332D] bg-[#151F1C] px-3 py-1.5 font-semibold">
-                <Sprout className="h-3.5 w-3.5 text-emerald-400" />
-                Почва: <strong className="text-[#E6F0EC]">{activeDistrictMeta.soilType}</strong>
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 font-semibold shadow-2xs dark:border dark:border-[#23332D] dark:bg-[#151F1C] dark:shadow-none">
+                <Sprout className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                Почва: <strong className="dark:text-[#E6F0EC]">{activeDistrictMeta.soilType}</strong>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#23332D] bg-[#151F1C] px-3 py-1.5 font-semibold">
-                <Droplets className="h-3.5 w-3.5 text-sky-300" />
-                Доступность полива: <strong className="text-[#E6F0EC]">{activeDistrictMeta.irrigationAccess}</strong>
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 font-semibold shadow-2xs dark:border dark:border-[#23332D] dark:bg-[#151F1C] dark:shadow-none">
+                <Droplets className="h-3.5 w-3.5 text-sky-500 dark:text-sky-300" />
+                Доступность полива: <strong className="dark:text-[#E6F0EC]">{activeDistrictMeta.irrigationAccess}</strong>
               </span>
             </div>
           )}
 
           {walletNotice && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs font-semibold text-amber-200">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">
               <span>{walletNotice}</span>
               {ecoResult && !currentListingCredited && (
                 <button
                   type="button"
                   onClick={handleCreditCurrentPurchase}
-                  className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-[#1E1403] hover:bg-amber-300"
+                  className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 dark:bg-amber-400 dark:font-extrabold dark:text-[#1E1403] dark:hover:bg-amber-300"
                 >
                   Зачислить +{ecoResult.ecoPoints} б. сейчас
                 </button>
@@ -856,7 +916,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
           )}
 
           {plantsLoading ? (
-            <div className="py-10 text-center text-sm text-[#6E837B]">
+            <div className="py-10 text-center text-sm text-slate-500 dark:text-[#6E837B]">
               Рассчитываем совместимость растений для {selectedDistrict}...
             </div>
           ) : (
@@ -864,34 +924,34 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
               {recommendations.map((plant, idx) => (
                 <div
                   key={plant.id}
-                  className="flex flex-col justify-between rounded-2xl border border-[#23332D] bg-[#151E1B] p-5 transition hover:border-emerald-400/45 hover:bg-[#17221F]"
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-md dark:border-[#23332D] dark:bg-[#151E1B] dark:hover:border-emerald-400/45 dark:hover:bg-[#17221F] dark:hover:shadow-none"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <span className="rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:border dark:border-emerald-500/25 dark:bg-emerald-500/12 dark:text-emerald-300">
                         Топ #{idx + 1} для района
                       </span>
-                      <span className="text-lg font-black text-emerald-400">{plant.matchScore}%</span>
+                      <span className="text-lg font-black text-[#16A34A] dark:text-emerald-400">{plant.matchScore}%</span>
                     </div>
 
-                    <h3 className="mt-2.5 text-base font-extrabold text-[#E6F0EC]">{plant.name}</h3>
+                    <h3 className="mt-2.5 text-base font-extrabold text-slate-900 dark:text-[#E6F0EC]">{plant.name}</h3>
 
-                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#0B100E]">
+                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#0B100E]">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-500"
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-green-600 transition-all duration-500 dark:from-emerald-500 dark:to-teal-300"
                         style={{ width: `${plant.matchScore}%` }}
                       />
                     </div>
 
-                    <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 px-3 py-1 text-[11px] font-bold text-amber-200 ring-1 ring-amber-400/25">
-                      <Sparkles className="h-3 w-3 text-amber-300" />
+                    <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200/80 dark:bg-amber-400/10 dark:text-amber-200 dark:ring-amber-400/25">
+                      <Sparkles className="h-3 w-3 text-amber-600 dark:text-amber-300" />
                       {plant.sponsorBadge}
                     </div>
 
-                    <p className="mt-3 text-xs leading-relaxed text-[#A3B5AE]">
+                    <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-[#A3B5AE]">
                       {plant.description}
                     </p>
-                    <p className="mt-2 rounded-xl border border-emerald-500/15 bg-emerald-500/[0.06] p-2.5 text-[11px] leading-relaxed text-emerald-200/90">
+                    <p className="mt-2 rounded-xl bg-emerald-50/60 p-2.5 text-[11px] leading-relaxed text-emerald-900 dark:border dark:border-emerald-500/15 dark:bg-emerald-500/[0.06] dark:text-emerald-200/90">
                       {plant.reason}
                     </p>
                   </div>
@@ -899,7 +959,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                   <button
                     type="button"
                     onClick={() => handleClaimSeeds(plant)}
-                    className="mt-4 w-full rounded-xl border border-emerald-500/35 bg-[#1A2823] px-4 py-2.5 text-xs font-extrabold text-emerald-300 transition hover:border-emerald-400 hover:bg-emerald-500 hover:text-[#042417]"
+                    className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#16A34A] dark:border dark:border-emerald-500/35 dark:bg-[#1A2823] dark:font-extrabold dark:text-emerald-300 dark:hover:border-emerald-400 dark:hover:bg-emerald-500 dark:hover:text-[#042417]"
                   >
                     Забрать набор семян ({SEED_COST_POINTS} баллов)
                   </button>
@@ -912,29 +972,28 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
           {coupon && (
             <div
               ref={couponRef}
-              className="mt-6 flex flex-col items-start justify-between gap-5 rounded-2xl border-2 border-dashed border-emerald-400/45 bg-emerald-500/[0.07] p-5 sm:flex-row sm:items-center"
+              className="mt-6 flex flex-col items-start justify-between gap-5 rounded-2xl border-2 border-dashed border-emerald-400 bg-emerald-50/70 p-5 dark:border-emerald-400/45 dark:bg-emerald-500/[0.07] sm:flex-row sm:items-center"
             >
               <div className="flex items-start gap-4">
-                {/* High-contrast light QR surface so camera scanners read it reliably */}
-                <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl bg-[#E6F0EC] p-2 text-[#063322] shadow-md">
+                <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl border border-emerald-200 bg-white p-2 text-emerald-700 shadow-xs dark:border-none dark:bg-[#E6F0EC] dark:text-[#063322] dark:shadow-md">
                   <QrCode className="h-12 w-12" />
                   <span className="mt-0.5 font-mono text-[9px] font-bold">{coupon.code}</span>
                 </div>
                 <div className="space-y-1">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                     <CheckCircle2 className="h-4 w-4" />
                     Купон на бесплатные семена сформирован! (списано {coupon.pointsUsed} б.)
                   </div>
-                  <h3 className="text-base font-extrabold text-[#E6F0EC]">
-                    {coupon.plantName} — <span className="text-emerald-400">бесплатно</span>
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-[#E6F0EC]">
+                    {coupon.plantName} — <span className="text-[#16A34A] dark:text-emerald-400">бесплатно</span>
                   </h3>
-                  <p className="text-xs text-[#A3B5AE]">
-                    Спонсор: <strong className="text-[#E6F0EC]">{coupon.sponsorName}</strong> · Район:{' '}
-                    <strong className="text-[#E6F0EC]">{coupon.district}</strong>
+                  <p className="text-xs text-slate-600 dark:text-[#A3B5AE]">
+                    Спонсор: <strong className="dark:text-[#E6F0EC]">{coupon.sponsorName}</strong> · Район:{' '}
+                    <strong className="dark:text-[#E6F0EC]">{coupon.district}</strong>
                   </p>
                   {coupon.nursery && (
-                    <p className="text-xs text-[#A3B5AE]">
-                      Пункт выдачи (есть в наличии): <strong className="text-[#E6F0EC]">{coupon.nursery.name}</strong> ({coupon.nursery.address},{' '}
+                    <p className="text-xs text-slate-700 dark:text-[#A3B5AE]">
+                      Пункт выдачи (есть в наличии): <strong className="dark:text-[#E6F0EC]">{coupon.nursery.name}</strong> ({coupon.nursery.address},{' '}
                       {coupon.nursery.workingHours})
                     </p>
                   )}
@@ -946,7 +1005,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                   <button
                     type="button"
                     onClick={() => handleShowNurseryOnMap(coupon.nursery)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-[#042417] shadow-sm transition hover:bg-emerald-400"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#16A34A] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-green-700 dark:bg-emerald-500 dark:font-extrabold dark:text-[#042417] dark:hover:bg-emerald-400"
                   >
                     <MapPin className="h-4 w-4" />
                     Показать питомник на карте
@@ -961,20 +1020,21 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
         <section
           id="step-4"
           ref={mapSectionRef}
-          className="rounded-3xl border border-[#202E29] bg-[#111816] p-6 shadow-lg shadow-black/25"
+          className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#202E29] dark:bg-[#111816] dark:shadow-lg dark:shadow-black/25"
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                 Шаг 4 · Эко-карта Бишкека (OpenStreetMap + слой 2ГИС · MoveGreen)
               </span>
-              <h2 className="mt-0.5 text-xl font-extrabold text-[#E6F0EC]">
+              <h2 className="mt-0.5 text-xl font-extrabold text-slate-900 dark:text-[#E6F0EC]">
                 Питомники, разрешённые зоны посадки, мониторинг смога и посадки горожан
               </h2>
             </div>
           </div>
 
           <BishkekMap
+            isDark={isDark}
             mapData={mapData}
             districts={districts}
             selectedDistrict={selectedDistrict}
@@ -987,36 +1047,44 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
 
       {/* B2B API Integration Modal */}
       {showApiModal && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-2xl rounded-3xl border border-[#263630] bg-[#121A17] p-6 shadow-2xl">
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setShowApiModal(false)}
+          className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs dark:bg-black/75 dark:backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-[#263630] dark:bg-[#121A17]"
+          >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="rounded-full border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:border dark:border-emerald-500/25 dark:bg-emerald-500/12 dark:text-emerald-300">
                   B2B · Universal Eco-Widget API
                 </span>
-                <h3 className="mt-1.5 text-lg font-extrabold text-[#E6F0EC]">
+                <h3 className="mt-1.5 text-lg font-extrabold text-slate-900 dark:text-[#E6F0EC]">
                   Подключение за 5 минут для партнёров Бишкека
                 </h3>
-                <p className="text-xs text-[#A3B5AE]">
+                <p className="text-xs text-slate-500 dark:text-[#A3B5AE]">
                   Готовый REST API для программ лояльности (Бирге+ / Азия), девелоперов (Green Nexus / Elite House) и маркетплейсов.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowApiModal(false)}
-                className="rounded-xl p-1.5 text-[#6E837B] hover:bg-[#1A2622] hover:text-[#E6F0EC]"
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:text-[#6E837B] dark:hover:bg-[#1A2622] dark:hover:text-[#E6F0EC]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="mt-4 overflow-hidden rounded-2xl border border-[#202E29] bg-[#090D0C] text-[#E6F0EC]">
-              <div className="flex items-center justify-between border-b border-[#1A2622] px-4 py-2 text-[11px] text-[#6E837B]">
+            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-slate-100 dark:border-[#202E29] dark:bg-[#090D0C]">
+              <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400 dark:border-[#1A2622] dark:text-[#6E837B]">
                 <span>POST /api/eco/analyze · ONNX Runtime (TF-IDF + LogReg / Ridge)</span>
                 <button
                   type="button"
                   onClick={handleCopySnippet}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#263630] bg-[#151F1C] px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-[#1C2925]"
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-slate-700 dark:border dark:border-[#263630] dark:bg-[#151F1C] dark:hover:bg-[#1C2925]"
                 >
                   <Copy className="h-3 w-3" />
                   {copiedSnippet ? 'Скопировано!' : 'Копировать'}
@@ -1027,12 +1095,12 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
               </pre>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#A3B5AE]">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-[#A3B5AE]">
               <span>Также доступны: GET /api/plants/recommend?district=..., GET /api/map/data</span>
               <button
                 type="button"
                 onClick={() => setShowApiModal(false)}
-                className="rounded-xl bg-emerald-500 px-4 py-2 font-extrabold text-[#042417] hover:bg-emerald-400"
+                className="rounded-xl bg-[#16A34A] px-4 py-2 font-bold text-white hover:bg-green-700 dark:bg-emerald-500 dark:font-extrabold dark:text-[#042417] dark:hover:bg-emerald-400"
               >
                 Закрыть
               </button>
@@ -1041,7 +1109,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
         </div>
       )}
 
-      <footer className="border-t border-[#1A2622] bg-[#0D1311] py-5 text-center text-xs text-[#6E837B]">
+      <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500 dark:border-[#1A2622] dark:bg-[#0D1311] dark:text-[#6E837B]">
         H2B · Universal Eco-Widget · Данные PM2.5: MoveGreen · Согласованные зоны посадки &amp; 2ГИС
       </footer>
     </div>

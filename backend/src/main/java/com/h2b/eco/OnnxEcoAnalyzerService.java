@@ -25,8 +25,8 @@ public class OnnxEcoAnalyzerService {
     private static final Pattern NEGATION_RE = Pattern.compile(
             "(?u)\\b(без|не)\\s+(угля|уголь|бензина|бензин|дизеля|дизель|пластика|пакетов|пакета|выхлопов|дыма|смога)\\b"
     );
-    private static final Pattern TON_QTY_RE = Pattern.compile("(?u)\\b(\\d+)\\s*(тонн[аы]?|т)\\b");
-    private static final Pattern BAG_QTY_RE = Pattern.compile("(?u)\\b(\\d+)\\s*мешк(?:а|ов|)?\\b");
+    private static final Pattern TON_QTY_RE = Pattern.compile("(?u)\\b(\\d{1,4})\\s*(тонн[аы]?|т)\\b");
+    private static final Pattern BAG_QTY_RE = Pattern.compile("(?u)\\b(\\d{1,4})\\s*мешк(?:а|ов|)?\\b");
 
     private OrtEnvironment env;
     private OrtSession classifierSession;

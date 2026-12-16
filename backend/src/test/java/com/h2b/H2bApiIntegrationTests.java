@@ -114,6 +114,17 @@ class H2bApiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "title": "Уголь 999999999999 тонн",
+                                  "description": "Проверка защиты от переполнения числа тонн"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.impactClass", is("HIGH_IMPACT")));
+
+        mockMvc.perform(post("/api/eco/analyze")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
                                   "title": "Новый чехол для смартфона",
                                   "description": "Силиконовый защитный чехол в упаковке, мкр. Джал"
                                 }
@@ -143,6 +154,10 @@ class H2bApiIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(3)))
                 .andExpect(jsonPath("$[0].sponsorBadge", containsString("Подарено партнёром")));
+
+        mockMvc.perform(get("/api/plants/recommend").param("district", "   "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("района")));
     }
 
     @Test
@@ -184,6 +199,7 @@ class H2bApiIntegrationTests {
                                   "comment": "Вне Бишкека"
                                 }
                                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("Бишкека")));
     }
 }
