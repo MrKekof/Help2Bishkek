@@ -16,6 +16,6 @@ public class EcoController {
 
     @PostMapping("/analyze")
     public EcoAnalysisResponse analyze(@Valid @RequestBody EcoAnalyzeRequest request) {
-        return analyzerService.analyze(request.title(), request.description());
+        return analyzerService.analyze(request.title(), request.description(), request.priceKgs());
     }
 }

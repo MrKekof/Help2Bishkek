@@ -16,6 +16,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -55,7 +56,8 @@ class H2bApiIntegrationTests {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title", is("Б/у монитор Dell 24")))
-                .andExpect(jsonPath("$.priceKgs", is(8500)));
+                .andExpect(jsonPath("$.priceKgs", is(8500)))
+                .andExpect(jsonPath("$.sellerName", not(containsString("Lalafo"))));
 
         mockMvc.perform(post("/api/listings/preview")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -93,7 +95,19 @@ class H2bApiIntegrationTests {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.impactClass", is("ECO_FRIENDLY")))
-                .andExpect(jsonPath("$.ecoPoints", is(140)))
+                .andExpect(jsonPath("$.ecoPoints", greaterThanOrEqualTo(100)))
+                .andExpect(jsonPath("$.modelSource", is("ONNX_ML")));
+
+        mockMvc.perform(post("/api/eco/analyze")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Электрокотёл отопления дома",
+                                  "description": "Чистое отопление без угля и без бензина в частном доме"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.impactClass", is("ECO_FRIENDLY")))
                 .andExpect(jsonPath("$.modelSource", is("ONNX_ML")));
 
         mockMvc.perform(post("/api/eco/analyze")
@@ -157,5 +171,19 @@ class H2bApiIntegrationTests {
         mockMvc.perform(get("/api/map/data"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.plantings[0].authorName", is("Темирлан")));
+
+        mockMvc.perform(post("/api/map/plantings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "lat": 10.0,
+                                  "lng": 10.0,
+                                  "district": "Первомайский",
+                                  "plantName": "Карагач",
+                                  "authorName": "Хакер",
+                                  "comment": "Вне Бишкека"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
     }
 }

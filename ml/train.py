@@ -15,12 +15,16 @@ from sklearn.pipeline import Pipeline
 
 PUNCT_RE = re.compile(r"[.,!?;:()\"'«»/\\-]+")
 SPACE_RE = re.compile(r"\s+")
+NEGATION_RE = re.compile(
+    r"\b(без|не)\s+(угля|уголь|бензина|бензин|дизеля|дизель|пластика|пакетов|пакета|выхлопов|дыма|смога)\b"
+)
 
 
 def normalize_text(text: str) -> str:
     """Identical pre-normalization used both during training and Java ONNX inference."""
     cleaned = PUNCT_RE.sub(" ", str(text).lower())
-    return SPACE_RE.sub(" ", cleaned).strip()
+    cleaned = SPACE_RE.sub(" ", cleaned).strip()
+    return NEGATION_RE.sub(r"\1_\2", cleaned)
 
 
 def main():
@@ -52,7 +56,7 @@ def main():
             (
                 "tfidf",
                 TfidfVectorizer(
-                    max_features=1000,
+                    max_features=1800,
                     ngram_range=(1, 2),
                     lowercase=False,
                     token_pattern=r"[^ ]+",
@@ -74,7 +78,7 @@ def main():
             (
                 "tfidf",
                 TfidfVectorizer(
-                    max_features=1000,
+                    max_features=1800,
                     ngram_range=(1, 2),
                     lowercase=False,
                     token_pattern=r"[^ ]+",
@@ -117,8 +121,8 @@ def main():
         "accuracy": round(acc, 4),
         "f1_weighted": round(f1_weighted, 4),
         "mae_co2_kg": round(mae, 4),
-        "classifier_model": "TfidfVectorizer(max_features=1000, ngram_range=(1,2)) + LogisticRegression",
-        "regressor_model": "TfidfVectorizer(max_features=1000, ngram_range=(1,2)) + Ridge",
+        "classifier_model": "TfidfVectorizer(max_features=1800, ngram_range=(1,2)) + LogisticRegression",
+        "regressor_model": "TfidfVectorizer(max_features=1800, ngram_range=(1,2)) + Ridge",
     }
     metrics_path.write_text(json.dumps(metrics_payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Saved metrics to {metrics_path}")
@@ -158,6 +162,8 @@ def main():
         ("Уголь Кара-Кече 1 тонна", "Сухой отборный уголь с доставкой в ж/м Арча-Бешик"),
         ("Б/у ноутбук Lenovo ThinkPad", "В отличном состоянии, SSD 512 ГБ, экономия ресурсов"),
         ("Новый чехол для смартфона", "Силиконовый защитный чехол в упаковке, мкр. Джал"),
+        ("Электрокотёл отопления дома", "Чистое электрическое отопление без угля и без бензина"),
+        ("Корзина Азия Бирге+", "Фермерские продукты в эко-шоппер без пластиковых пакетов"),
     ]
 
     print("\nONNX Runtime vs scikit-learn parity verification:")

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Service
@@ -21,6 +22,11 @@ public class OnnxEcoAnalyzerService {
 
     private static final Pattern PUNCT_RE = Pattern.compile("[.,!?;:()\"'«»/\\\\-]+");
     private static final Pattern SPACE_RE = Pattern.compile("\\s+");
+    private static final Pattern NEGATION_RE = Pattern.compile(
+            "(?u)\\b(без|не)\\s+(угля|уголь|бензина|бензин|дизеля|дизель|пластика|пакетов|пакета|выхлопов|дыма|смога)\\b"
+    );
+    private static final Pattern TON_QTY_RE = Pattern.compile("(?u)\\b(\\d+)\\s*(тонн[аы]?|т)\\b");
+    private static final Pattern BAG_QTY_RE = Pattern.compile("(?u)\\b(\\d+)\\s*мешк(?:а|ов|)?\\b");
 
     private OrtEnvironment env;
     private OrtSession classifierSession;
@@ -69,24 +75,29 @@ public class OnnxEcoAnalyzerService {
         }
         String lower = raw.toLowerCase(Locale.ROOT);
         String noPunct = PUNCT_RE.matcher(lower).replaceAll(" ");
-        return SPACE_RE.matcher(noPunct).replaceAll(" ").trim();
+        String collapsed = SPACE_RE.matcher(noPunct).replaceAll(" ").trim();
+        return NEGATION_RE.matcher(collapsed).replaceAll("$1_$2");
     }
 
     public EcoAnalysisResponse analyze(String title, String description) {
+        return analyze(title, description, null);
+    }
+
+    public EcoAnalysisResponse analyze(String title, String description, Integer priceKgs) {
         String combined = (title == null ? "" : title) + " " + (description == null ? "" : description);
         String normalized = normalizeText(combined);
 
         if (onnxAvailable && classifierSession != null && regressorSession != null) {
             try {
-                return analyzeWithOnnx(normalized);
+                return analyzeWithOnnx(normalized, priceKgs);
             } catch (Exception e) {
                 log.warn("ONNX inference failed, switching to fallback heuristic: {}", e.getMessage());
             }
         }
-        return analyzeFallback(normalized);
+        return analyzeFallback(normalized, priceKgs);
     }
 
-    private EcoAnalysisResponse analyzeWithOnnx(String normalized) throws OrtException {
+    private EcoAnalysisResponse analyzeWithOnnx(String normalized, Integer priceKgs) throws OrtException {
         String[][] inputData = new String[][]{{normalized}};
 
         String predictedClass;
@@ -103,73 +114,150 @@ public class OnnxEcoAnalyzerService {
             rawCo2 = extractScalar(regResult.get(0).getValue());
         }
 
+        if (confidence < 0.46 && !containsAny(normalized,
+                "уголь", "көмүр", "комур", "шин", "генератор", "дизел", "цемент", "бетон", "кирпич",
+                "б у", "бу", "ноутбук", "велосипед", "самокат", "шоппер", "сажен", "рекуперац", "электрокот")) {
+            predictedClass = "NEUTRAL";
+            rawCo2 = 12.0;
+        }
+
         double calibratedCo2 = calibrateCo2(predictedClass, rawCo2);
-        return buildResponse(predictedClass, calibratedCo2, round2(confidence), "ONNX_ML");
+        double scaledCo2 = scaleCo2ByQuantityAndPrice(normalized, predictedClass, calibratedCo2, priceKgs);
+        return buildResponse(normalized, predictedClass, scaledCo2, round2(confidence), "ONNX_ML");
     }
 
     public EcoAnalysisResponse analyzeFallback(String normalized) {
+        return analyzeFallback(normalized, null);
+    }
+
+    public EcoAnalysisResponse analyzeFallback(String normalized, Integer priceKgs) {
         String text = normalizeText(normalized);
         String impactClass;
         double co2Kg;
 
-        if (containsAny(text, "уголь", "кара кече", "шабыркуль", "шин", "резина", "генератор",
-                "бензин", "дизел", "двигат", "двс", "цемент", "кирпич", "битум", "авто")) {
-            impactClass = "HIGH_IMPACT";
-            co2Kg = containsAny(text, "уголь", "кара кече", "шабыркуль") ? 280.0 : 145.0;
-        } else if (containsAny(text, "б у", "бу", "ноутбук", "thinkpad", "велосипед", "самокат",
+        if (containsAny(text, "без_угля", "без_бензина", "без_дизеля", "без_пластика", "без_пакетов",
+                "шоппер", "рекуперац", "энергоэффектив", "электрокот", "тепловой насос",
+                "б у", "бу", "ноутбук", "thinkpad", "велосипед", "самокат",
                 "электросамокат", "айфон", "смартфон", "деревян", "сажен", "можжевельник", "карагач",
                 "солнеч", "многораз", "семена")) {
             impactClass = "ECO_FRIENDLY";
             co2Kg = -28.0;
+        } else if (containsAny(text, "уголь", "көмүр", "комур", "кара кече", "шабыркуль", "шин", "резина",
+                "генератор", "бензин", "дизел", "двигат", "двс", "цемент", "бетон", "кирпич", "битум", "авто")) {
+            impactClass = "HIGH_IMPACT";
+            co2Kg = containsAny(text, "уголь", "көмүр", "комур", "кара кече", "шабыркуль") ? 280.0 : 145.0;
         } else {
             impactClass = "NEUTRAL";
             co2Kg = 14.5;
         }
 
-        return buildResponse(impactClass, co2Kg, 0.78, "FALLBACK_HEURISTIC");
+        double scaledCo2 = scaleCo2ByQuantityAndPrice(text, impactClass, co2Kg, priceKgs);
+        return buildResponse(text, impactClass, scaledCo2, 0.78, "FALLBACK_HEURISTIC");
     }
 
-    private EcoAnalysisResponse buildResponse(String impactClass, double co2Kg, double confidence, String source) {
+    private EcoAnalysisResponse buildResponse(
+            String normalizedText,
+            String impactClass,
+            double co2Kg,
+            double confidence,
+            String source
+    ) {
         double roundedCo2 = Math.round(co2Kg * 10.0) / 10.0;
         int equivalentTrees = Math.max(1, (int) Math.round(Math.abs(roundedCo2) / 21.0));
 
         return switch (impactClass) {
-            case "HIGH_IMPACT" -> new EcoAnalysisResponse(
-                    "HIGH_IMPACT",
-                    "Высокий углеродный след",
-                    roundedCo2,
-                    45,
-                    String.format(Locale.ROOT,
-                            "Покупка создаёт около %.1f кг CO₂-эквивалента и усиливает нагрузку на воздух Бишкека. Чтобы компенсировать этот след (~%d саженцев), H2B начислил 45 зелёных баллов на бесплатные семена.",
-                            roundedCo2, equivalentTrees),
-                    equivalentTrees,
-                    confidence,
-                    source
-            );
-            case "ECO_FRIENDLY" -> new EcoAnalysisResponse(
-                    "ECO_FRIENDLY",
-                    "Эко-покупка (снижение CO₂)",
-                    roundedCo2,
-                    140,
-                    String.format(Locale.ROOT,
-                            "Осознанный выбор! Покупка б/у товара или эко-транспорта предотвращает ~%.1f кг выбросов CO₂ (как работа %d деревьев). Вы получаете повышенный бонус — 140 зелёных баллов и приоритет на саженцы!",
-                            Math.abs(roundedCo2), equivalentTrees),
-                    equivalentTrees,
-                    confidence,
-                    source
-            );
-            default -> new EcoAnalysisResponse(
-                    "NEUTRAL",
-                    "Нейтральное воздействие",
-                    roundedCo2,
-                    25,
-                    String.format(Locale.ROOT,
-                            "Умеренный углеродный след (~%.1f кг CO₂). Даже небольшую покупку можно сделать полезной для города — заберите 25 зелёных баллов и озелените свой двор в Бишкеке.",
-                            roundedCo2),
-                    equivalentTrees,
-                    confidence,
-                    source
-            );
+            case "HIGH_IMPACT" -> {
+                int points = Math.max(35, Math.min(110, 30 + (int) Math.round(roundedCo2 * 0.08)));
+                yield new EcoAnalysisResponse(
+                        "HIGH_IMPACT",
+                        "Высокий углеродный след",
+                        roundedCo2,
+                        points,
+                        String.format(Locale.ROOT,
+                                "Покупка создаёт около %.1f кг CO₂-эквивалента и усиливает нагрузку на воздух Бишкека. Чтобы компенсировать этот след (~%d саженцев), H2B начислил %d зелёных баллов на бесплатные семена.",
+                                roundedCo2, equivalentTrees, points),
+                        equivalentTrees,
+                        confidence,
+                        source
+                );
+            }
+            case "ECO_FRIENDLY" -> {
+                int points = Math.max(95, Math.min(220, 90 + (int) Math.round(Math.abs(roundedCo2) * 1.4)));
+                String reasonPrefix = containsAny(normalizedText, "шоппер", "без_пластика", "без_пакетов", "азия", "бирге")
+                        ? "Эко-покупка без одноразового пластика"
+                        : containsAny(normalizedText, "рекуперац", "энергоэффектив", "электрокот", "солнеч", "псо")
+                        ? "Энергоэффективный выбор без угля и дыма"
+                        : "Осознанный выбор (повторное использование или эко-транспорт)";
+                yield new EcoAnalysisResponse(
+                        "ECO_FRIENDLY",
+                        "Эко-покупка (снижение CO₂)",
+                        roundedCo2,
+                        points,
+                        String.format(Locale.ROOT,
+                                "%s предотвращает ~%.1f кг выбросов CO₂ (как работа %d деревьев). Начислен повышенный бонус — %d зелёных баллов на озеленение Бишкека!",
+                                reasonPrefix, Math.abs(roundedCo2), equivalentTrees, points),
+                        equivalentTrees,
+                        confidence,
+                        source
+                );
+            }
+            default -> {
+                int points = Math.max(20, Math.min(45, 18 + (int) Math.round(roundedCo2 * 0.5)));
+                yield new EcoAnalysisResponse(
+                        "NEUTRAL",
+                        "Нейтральное воздействие",
+                        roundedCo2,
+                        points,
+                        String.format(Locale.ROOT,
+                                "Умеренный углеродный след (~%.1f кг CO₂). Даже повседневную покупку можно сделать полезной для города — заберите %d зелёных баллов и высадите растение в разрешённой зоне Бишкека.",
+                                roundedCo2, points),
+                        equivalentTrees,
+                        confidence,
+                        source
+                );
+            }
+        };
+    }
+
+    private static double scaleCo2ByQuantityAndPrice(
+            String normalizedText,
+            String impactClass,
+            double baseCo2,
+            Integer priceKgs
+    ) {
+        double multiplier = 1.0;
+
+        Matcher tonMatcher = TON_QTY_RE.matcher(normalizedText);
+        if (tonMatcher.find()) {
+            int tons = Integer.parseInt(tonMatcher.group(1));
+            if (tons > 1) {
+                multiplier *= 1.0 + Math.min(3.0, (tons - 1) * 0.45);
+            }
+        } else {
+            Matcher bagMatcher = BAG_QTY_RE.matcher(normalizedText);
+            if (bagMatcher.find()) {
+                int bags = Integer.parseInt(bagMatcher.group(1));
+                if (bags <= 3) {
+                    multiplier *= 0.35;
+                } else if (bags >= 30) {
+                    multiplier *= 1.25;
+                }
+            }
+        }
+
+        if (priceKgs != null) {
+            if (priceKgs > 0 && priceKgs < 500) {
+                multiplier *= 0.65;
+            } else if (priceKgs >= 80_000) {
+                multiplier *= 1.35;
+            }
+        }
+
+        double scaled = baseCo2 * multiplier;
+        return switch (impactClass) {
+            case "HIGH_IMPACT" -> Math.max(35.0, Math.min(1200.0, scaled));
+            case "ECO_FRIENDLY" -> Math.min(-5.0, Math.max(-120.0, scaled));
+            default -> Math.max(3.0, Math.min(45.0, scaled));
         };
     }
 

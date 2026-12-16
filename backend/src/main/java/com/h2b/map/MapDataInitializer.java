@@ -27,7 +27,7 @@ public class MapDataInitializer implements CommandLineRunner {
                             .lat(42.8432)
                             .lng(74.6238)
                             .workingHours("Пн–Сб 09:00–17:30")
-                            .availableSeeds("Карагач, Можжевельник казацкий, Ясень зелёный")
+                            .availableSeeds("Карагач, Можжевельник казацкий, Ясень зелёный, Сирень персидская")
                             .sponsorName("Эко-фонд «Зелёный Бишкек»")
                             .build(),
                     NurseryPoint.builder()
@@ -37,7 +37,7 @@ public class MapDataInitializer implements CommandLineRunner {
                             .lat(42.8891)
                             .lng(74.5855)
                             .workingHours("Пн–Пт 08:30–17:00")
-                            .availableSeeds("Тополь без пуха, Клён ясенелистный, Ясень")
+                            .availableSeeds("Тополь пирамидальный без пуха, Клён ясенелистный, Ясень зелёный, Карагач")
                             .sponsorName("БишкекЗеленхоз Партнёр")
                             .build(),
                     NurseryPoint.builder()
@@ -47,7 +47,7 @@ public class MapDataInitializer implements CommandLineRunner {
                             .lat(42.8264)
                             .lng(74.5961)
                             .workingHours("Ежедневно 10:00–19:00")
-                            .availableSeeds("Можжевельник, Сирень персидская, Газонная смесь")
+                            .availableSeeds("Можжевельник казацкий, Сирень персидская, Газонная смесь «Бишкек-Зелень», Клён ясенелистный")
                             .sponsorName("MBank Green")
                             .build(),
                     NurseryPoint.builder()
@@ -57,8 +57,8 @@ public class MapDataInitializer implements CommandLineRunner {
                             .lat(42.8215)
                             .lng(74.5390)
                             .workingHours("Пн–Вс 09:00–18:00")
-                            .availableSeeds("Карагач, Можжевельник казацкий, Газонная смесь")
-                            .sponsorName("Lalafo Eco Partner")
+                            .availableSeeds("Карагач, Можжевельник казацкий, Газонная смесь «Бишкек-Зелень», Сирень персидская")
+                            .sponsorName("Бирге+ & Сеть Азия Eco")
                             .build(),
                     NurseryPoint.builder()
                             .name("Эко-точка «Карагачёвая роща»")
@@ -67,8 +67,8 @@ public class MapDataInitializer implements CommandLineRunner {
                             .lat(42.9056)
                             .lng(74.6095)
                             .workingHours("Вт–Вс 09:30–17:30")
-                            .availableSeeds("Карагач, Ясень зелёный, Клён ясенелистный")
-                            .sponsorName("О! Eco Initiative")
+                            .availableSeeds("Карагач, Ясень зелёный, Клён ясенелистный, Сирень персидская")
+                            .sponsorName("Green Nexus · Elite House")
                             .build()
             ));
         }
@@ -132,7 +132,7 @@ public class MapDataInitializer implements CommandLineRunner {
                             .district("ж/м Арча-Бешик")
                             .plantName("Карагач (Вяз мелколистный)")
                             .authorName("Азамат")
-                            .comment("Посадили 3 саженца вдоль двора после покупки велосипеда на Lalafo!")
+                            .comment("Посадили 3 саженца в разрешённой зоне мэрии после эко-покупки через виджет H2B!")
                             .createdAt(now.minus(5, ChronoUnit.DAYS))
                             .build(),
                     UserPlanting.builder()

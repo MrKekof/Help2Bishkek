@@ -1,8 +1,40 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Layers, MapPin, PlusCircle, ShieldCheck, Sprout, Trees, Wind, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Layers,
+  MapPin,
+  PlusCircle,
+  ShieldCheck,
+  Sprout,
+  Trees,
+  Wind,
+  X,
+} from 'lucide-react';
 
 const BISHKEK_CENTER = [42.8746, 74.5698];
+
+const PLANT_OPTIONS = [
+  'Карагач (Вяз мелколистный)',
+  'Можжевельник казацкий',
+  'Клён ясенелистный',
+  'Ясень зелёный',
+  'Тополь пирамидальный без пуха',
+  'Газонная смесь «Бишкек-Зелень»',
+  'Сирень персидская',
+];
+
+const DISTRICT_CENTERS = [
+  { name: 'Октябрьский', lat: 42.835, lng: 74.612 },
+  { name: 'Ленинский', lat: 42.872, lng: 74.552 },
+  { name: 'Свердловский', lat: 42.898, lng: 74.618 },
+  { name: 'Первомайский', lat: 42.879, lng: 74.594 },
+  { name: 'ж/м Арча-Бешик', lat: 42.823, lng: 74.536 },
+  { name: 'ж/м Ак-Орго', lat: 42.852, lng: 74.518 },
+  { name: 'мкр. Джал', lat: 42.843, lng: 74.569 },
+  { name: 'ж/м Кок-Жар', lat: 42.842, lng: 74.636 },
+];
 
 const APPROVED_PLANTING_ZONES = [
   {
@@ -55,15 +87,29 @@ const APPROVED_PLANTING_ZONES = [
   },
 ];
 
-const PLANT_OPTIONS = [
-  'Карагач (Вяз мелколистный)',
-  'Можжевельник казацкий',
-  'Клён ясенелистный',
-  'Ясень зелёный',
-  'Тополь пирамидальный без пуха',
-  'Газонная смесь «Бишкек-Зелень»',
-  'Сирень персидская',
-];
+function distanceMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function findNearestDistrictName(lat, lng, fallback) {
+  let best = fallback;
+  let bestDist = Infinity;
+  for (const d of DISTRICT_CENTERS) {
+    const dist = distanceMeters(lat, lng, d.lat, d.lng);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = d.name;
+    }
+  }
+  return best;
+}
 
 function createNurseryIcon(highlighted) {
   return L.divIcon({
@@ -151,7 +197,7 @@ export function BishkekMap({
   districts,
   selectedDistrict,
   claimedPlantName,
-  focusedNurseryId,
+  focusedNurseryRequest,
   onAddPlanting,
 }) {
   const containerRef = useRef(null);
@@ -169,6 +215,7 @@ export function BishkekMap({
   const [showApproved, setShowApproved] = useState(true);
   const [showSmog, setShowSmog] = useState(true);
   const [showPlantings, setShowPlantings] = useState(true);
+  const [wheelActive, setWheelActive] = useState(false);
 
   const [draftCoords, setDraftCoords] = useState(null);
   const [formPlant, setFormPlant] = useState(claimedPlantName || PLANT_OPTIONS[0]);
@@ -185,10 +232,10 @@ export function BishkekMap({
   }, [claimedPlantName]);
 
   useEffect(() => {
-    if (selectedDistrict) {
+    if (selectedDistrict && !draftCoords) {
       setFormDistrict(selectedDistrict);
     }
-  }, [selectedDistrict]);
+  }, [selectedDistrict, draftCoords]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -196,7 +243,7 @@ export function BishkekMap({
     const map = L.map(containerRef.current, {
       center: BISHKEK_CENTER,
       zoom: 12,
-      scrollWheelZoom: true,
+      scrollWheelZoom: false,
     });
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -211,13 +258,43 @@ export function BishkekMap({
     layersRef.current.draft.addTo(map);
 
     map.on('click', (e) => {
+      map.scrollWheelZoom.enable();
+      setWheelActive(true);
       setDraftCoords({ lat: e.latlng.lat, lng: e.latlng.lng });
+      setFormDistrict((prev) => findNearestDistrictName(e.latlng.lat, e.latlng.lng, prev));
       setSubmitError('');
     });
+
+    map.on('popupopen', (e) => {
+      map.scrollWheelZoom.enable();
+      setWheelActive(true);
+      const popupEl = e.popup.getElement();
+      if (!popupEl) return;
+      const btn = popupEl.querySelector('[data-approve-zone]');
+      if (btn) {
+        btn.onclick = () => {
+          const zoneId = btn.getAttribute('data-approve-zone');
+          const zone = APPROVED_PLANTING_ZONES.find((z) => z.id === zoneId);
+          if (!zone) return;
+          map.closePopup();
+          setDraftCoords({ lat: zone.lat, lng: zone.lng });
+          setFormDistrict(zone.district);
+          setSubmitError('');
+        };
+      }
+    });
+
+    const el = containerRef.current;
+    const handleMouseLeave = () => {
+      map.scrollWheelZoom.disable();
+      setWheelActive(false);
+    };
+    el.addEventListener('mouseleave', handleMouseLeave);
 
     mapRef.current = map;
 
     return () => {
+      el.removeEventListener('mouseleave', handleMouseLeave);
       map.remove();
       mapRef.current = null;
     };
@@ -244,6 +321,7 @@ export function BishkekMap({
           weight: 1.5,
           fillColor: color,
           fillOpacity: isCritical ? 0.24 : 0.17,
+          bubblingMouseEvents: false,
         });
         circle.bindPopup(`
           <div style="min-width:225px">
@@ -263,18 +341,26 @@ export function BishkekMap({
     if (showApproved) {
       APPROVED_PLANTING_ZONES.forEach((z) => {
         const safePopupHtml = `
-          <div style="min-width:245px">
+          <div style="min-width:255px">
             <div style="font-weight:700;color:#047857;margin-bottom:4px">✅ ${z.name}</div>
             <div style="display:inline-block;background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:700;margin-bottom:6px">
               Официально разрешено мэрией · Слой 2ГИС
             </div>
             <div style="font-size:11px;color:#334155;margin-bottom:6px">${z.status}</div>
-            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:7px 9px;font-size:12px;color:#14532d;margin-bottom:6px">
+            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:7px 9px;font-size:12px;color:#14532d;margin-bottom:8px">
               <strong>🌱 Как посадить:</strong> ${z.howToPlant}
             </div>
-            <a href="${z.twoGisUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;font-size:11px;font-weight:700;color:#059669;text-decoration:underline">
-              Открыть безопасную зону в 2ГИС ↗
-            </a>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <button type="button" data-approve-zone="${z.id}" style="
+                background:#16a34a;color:#fff;border:none;border-radius:8px;
+                padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;
+              ">
+                🌱 Посадить здесь
+              </button>
+              <a href="${z.twoGisUrl}" target="_blank" rel="noopener noreferrer" style="font-size:11px;font-weight:700;color:#059669;text-decoration:underline">
+                Слой в 2ГИС ↗
+              </a>
+            </div>
           </div>
         `;
 
@@ -285,6 +371,7 @@ export function BishkekMap({
           dashArray: '6 4',
           fillColor: '#22c55e',
           fillOpacity: 0.14,
+          bubblingMouseEvents: false,
         });
         safeCircle.bindPopup(safePopupHtml);
         safeCircle.addTo(approved);
@@ -298,8 +385,9 @@ export function BishkekMap({
     }
 
     if (showNurseries && mapData?.nurseries) {
+      const highlightedId = focusedNurseryRequest?.id;
       mapData.nurseries.forEach((n) => {
-        const isHighlighted = focusedNurseryId != null && n.id === focusedNurseryId;
+        const isHighlighted = highlightedId != null && n.id === highlightedId;
         const marker = L.marker([n.lat, n.lng], {
           icon: createNurseryIcon(isHighlighted),
         });
@@ -335,17 +423,18 @@ export function BishkekMap({
         marker.addTo(plantings);
       });
     }
-  }, [mapData, showNurseries, showApproved, showSmog, showPlantings, focusedNurseryId]);
+  }, [mapData, showNurseries, showApproved, showSmog, showPlantings, focusedNurseryRequest]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !focusedNurseryId) return;
-    const marker = nurseryMarkersRef.current.get(focusedNurseryId);
+    if (!map || !focusedNurseryRequest?.id) return;
+    if (!showNurseries) setShowNurseries(true);
+    const marker = nurseryMarkersRef.current.get(focusedNurseryRequest.id);
     if (marker) {
       map.flyTo(marker.getLatLng(), 13.5, { duration: 0.7 });
       marker.openPopup();
     }
-  }, [focusedNurseryId]);
+  }, [focusedNurseryRequest, showNurseries]);
 
   useEffect(() => {
     const draftLayer = layersRef.current.draft;
@@ -354,6 +443,29 @@ export function BishkekMap({
       L.marker([draftCoords.lat, draftCoords.lng], { icon: createDraftPinIcon() }).addTo(draftLayer);
     }
   }, [draftCoords]);
+
+  const draftZoneCheck = useMemo(() => {
+    if (!draftCoords) return null;
+    let nearestZone = APPROVED_PLANTING_ZONES[0];
+    let minDist = Infinity;
+    for (const z of APPROVED_PLANTING_ZONES) {
+      const dist = distanceMeters(draftCoords.lat, draftCoords.lng, z.lat, z.lng);
+      if (dist < minDist) {
+        minDist = dist;
+        nearestZone = z;
+      }
+    }
+    const isInsideSafeZone = minDist <= nearestZone.radiusMeters + 120;
+    return { isInsideSafeZone, nearestZone, distanceMeters: Math.round(minDist) };
+  }, [draftCoords]);
+
+  function handleSnapToSafeZone() {
+    if (!draftZoneCheck?.nearestZone) return;
+    const z = draftZoneCheck.nearestZone;
+    setDraftCoords({ lat: z.lat, lng: z.lng });
+    setFormDistrict(z.district);
+    mapRef.current?.flyTo([z.lat, z.lng], 14, { duration: 0.6 });
+  }
 
   async function handleSubmitPlanting(e) {
     e.preventDefault();
@@ -372,7 +484,11 @@ export function BishkekMap({
         district: formDistrict,
         plantName: formPlant,
         authorName: formAuthor.trim(),
-        comment: formComment.trim() || 'Посажено через H2B карту Бишкека',
+        comment:
+          formComment.trim() ||
+          (draftZoneCheck?.isInsideSafeZone
+            ? `Посажено в разрешённой зоне (${draftZoneCheck.nearestZone.name})`
+            : 'Посажено через H2B карту Бишкека'),
       });
       setDraftCoords(null);
       setFormAuthor('');
@@ -413,7 +529,7 @@ export function BishkekMap({
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-            Разрешённые зоны посадки (согласование с мэрией / слой 2ГИС) ({APPROVED_PLANTING_ZONES.length})
+            Разрешённые зоны посадки (мэрия / слой 2ГИС) ({APPROVED_PLANTING_ZONES.length})
           </button>
           <button
             type="button"
@@ -443,7 +559,9 @@ export function BishkekMap({
 
         <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
           <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-          Кликните по карте, чтобы отметить свою посадку
+          {wheelActive
+            ? 'Зум колёсиком активен · кликните по зоне или свободной точке'
+            : 'Кликните по зелёной зоне (инструкция) или точке на карте'}
         </div>
       </div>
 
@@ -465,9 +583,45 @@ export function BishkekMap({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mb-3 text-xs text-slate-500">
+            <p className="mb-2 text-xs text-slate-500">
               Координаты: {draftCoords.lat.toFixed(4)}, {draftCoords.lng.toFixed(4)}
             </p>
+
+            {draftZoneCheck && (
+              <div
+                className={`mb-3 rounded-xl border p-2.5 text-[11px] ${
+                  draftZoneCheck.isInsideSafeZone
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    : 'border-amber-200 bg-amber-50 text-amber-900'
+                }`}
+              >
+                {draftZoneCheck.isInsideSafeZone ? (
+                  <div className="flex items-start gap-1.5 font-semibold">
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                    <span>
+                      Внутри согласованной зоны мэрии ({draftZoneCheck.nearestZone.name}) — безопасно, без подземных сетей и штрафов.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex items-start gap-1.5 font-semibold">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                      <span>
+                        Точка вне муниципальных зон (ближайшая — в {draftZoneCheck.distanceMeters} м). Для города без риска коммуникаций лучше выбрать зону 2ГИС/мэрии.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSnapToSafeZone}
+                      className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-amber-700"
+                    >
+                      Перенести в ближайшую разрешённую зону
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             <form onSubmit={handleSubmitPlanting} className="space-y-2.5">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>

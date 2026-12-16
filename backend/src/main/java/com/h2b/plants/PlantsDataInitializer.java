@@ -52,7 +52,7 @@ public class PlantsDataInitializer implements CommandLineRunner {
                             .droughtTolerance(7)
                             .soilCompatibility("суглинистая, чернозёмно-суглинистая, глинисто-песчаная")
                             .description("Быстрорастущее лиственное дерево, создающее густую летнюю тень и снижающее температуру асфальта во дворах и вдоль улиц.")
-                            .sponsorName("Lalafo Eco Partner")
+                            .sponsorName("Бирге+ & Сеть Азия Eco")
                             .build(),
                     PlantSpecies.builder()
                             .name("Ясень зелёный")
@@ -60,7 +60,7 @@ public class PlantsDataInitializer implements CommandLineRunner {
                             .droughtTolerance(7)
                             .soilCompatibility("суглинистая, чернозёмно-суглинистая, солонцеватая")
                             .description("Газоустойчивое парковое дерево с плотной кроной, хорошо очищает воздух от выхлопов вдоль городских магистралей.")
-                            .sponsorName("О! Eco Initiative")
+                            .sponsorName("Green Nexus · Elite House")
                             .build(),
                     PlantSpecies.builder()
                             .name("Тополь пирамидальный без пуха")

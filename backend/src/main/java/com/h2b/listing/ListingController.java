@@ -25,13 +25,13 @@ public class ListingController {
     @PostMapping("/preview")
     public Listing previewListing(@Valid @RequestBody ListingPreviewRequest request) {
         String category = (request.category() == null || request.category().isBlank())
-                ? "Пользовательское объявление"
+                ? "Покупка в партнёрском сервисе"
                 : request.category().trim();
         String district = (request.district() == null || request.district().isBlank())
                 ? "Первомайский"
                 : request.district().trim();
         String sellerName = (request.sellerName() == null || request.sellerName().isBlank())
-                ? "Вы (симулятор Lalafo)"
+                ? "Партнёр H2B Eco-Widget"
                 : request.sellerName().trim();
 
         return Listing.builder()

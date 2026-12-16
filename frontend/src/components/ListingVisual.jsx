@@ -1,10 +1,12 @@
 import React from 'react';
 import {
   Bike,
+  Building2,
   Flame,
   Laptop,
   Package,
   Shirt,
+  ShoppingBag,
   Smartphone,
   Sparkles,
   Trees,
@@ -18,6 +20,24 @@ const VISUAL_MAP = {
     bg: 'from-slate-800 via-zinc-800 to-orange-950',
     badge: 'Твёрдое топливо',
     accent: 'text-orange-300',
+  },
+  grocery: {
+    icon: ShoppingBag,
+    bg: 'from-emerald-600 via-green-700 to-teal-900',
+    badge: 'Ритейл · Бирге+ / Азия',
+    accent: 'text-emerald-200',
+  },
+  building: {
+    icon: Building2,
+    bg: 'from-teal-700 via-emerald-800 to-slate-900',
+    badge: 'Девелопмент · Эко-ЖК',
+    accent: 'text-teal-200',
+  },
+  cement: {
+    icon: Package,
+    bg: 'from-stone-700 via-slate-800 to-amber-950',
+    badge: 'Стройматериалы',
+    accent: 'text-amber-200',
   },
   tires: {
     icon: Wrench,
@@ -76,7 +96,7 @@ const VISUAL_MAP = {
   custom: {
     icon: Sparkles,
     bg: 'from-emerald-600 via-green-700 to-teal-900',
-    badge: 'Своё объявление',
+    badge: 'Покупка в партнёре',
     accent: 'text-emerald-200',
   },
 };
