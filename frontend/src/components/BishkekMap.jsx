@@ -1,8 +1,59 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Layers, MapPin, PlusCircle, Sprout, Trees, Wind, X } from 'lucide-react';
+import { Layers, MapPin, PlusCircle, ShieldCheck, Sprout, Trees, Wind, X } from 'lucide-react';
 
 const BISHKEK_CENTER = [42.8746, 74.5698];
+
+const APPROVED_PLANTING_ZONES = [
+  {
+    id: 'ap-1',
+    name: 'Парк «Ынтымак-2» — южный зелёный пояс',
+    district: 'Октябрьский',
+    lat: 42.8278,
+    lng: 74.6025,
+    radiusMeters: 300,
+    status: 'Согласовано с мэрией и МП «Бишкекзеленхоз» · Вне подземных сетей',
+    howToPlant:
+      'Выкопайте лунку 50×50 см на отступе 3 м от велодорожки, добавьте 5 см дренажа, полейте 15 л воды из арычной линии и замульчируйте приствольный круг.',
+    twoGisUrl: 'https://2gis.kg/bishkek?m=74.6025%2C42.8278%2F16',
+  },
+  {
+    id: 'ap-2',
+    name: 'Бульвар Молодой Гвардии (официальный зелёный коридор)',
+    district: 'Ленинский',
+    lat: 42.8785,
+    lng: 74.5732,
+    radiusMeters: 260,
+    status: 'Муниципальная зона озеленения · Без коммуникаций и риска штрафов',
+    howToPlant:
+      'Посадка в открытые грунтовые квадраты между вязами (шаг 4 м), глубина 45 см, обязательна подвязка саженца к колышку.',
+    twoGisUrl: 'https://2gis.kg/bishkek?m=74.5732%2C42.8785%2F16',
+  },
+  {
+    id: 'ap-3',
+    name: 'Эко-буфер ул. Ахунбаева / ж/м Кок-Жар',
+    district: 'ж/м Кок-Жар',
+    lat: 42.8420,
+    lng: 74.6315,
+    radiusMeters: 280,
+    status: 'Одобрено мэрией г. Бишкек · Свободно от газопровода и кабелей',
+    howToPlant:
+      'Смешайте местный суглинок с плодородным грунтом 1:1, сформируйте земляной валик вокруг ствола для удержания влаги.',
+    twoGisUrl: 'https://2gis.kg/bishkek?m=74.6315%2C42.8420%2F16',
+  },
+  {
+    id: 'ap-4',
+    name: 'Школьная аллея ж/м Арча-Бешик (ул. Чортекова)',
+    district: 'ж/м Арча-Бешик',
+    lat: 42.8295,
+    lng: 74.5455,
+    radiusMeters: 300,
+    status: 'Согласовано с МТУ мэрии · Безопасный отступ 2.5 м от водопровода',
+    howToPlant:
+      'Высаживайте карагач или можжевельник с целым земляным комом, поливайте 2 раза в неделю в первый месяц укоренения.',
+    twoGisUrl: 'https://2gis.kg/bishkek?m=74.5455%2C42.8295%2F16',
+  },
+];
 
 const PLANT_OPTIONS = [
   'Карагач (Вяз мелколистный)',
@@ -73,6 +124,28 @@ function createDraftPinIcon() {
   });
 }
 
+function createApprovedZoneIcon() {
+  return L.divIcon({
+    className: '',
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+    popupAnchor: [0, -18],
+    html: `
+      <div style="
+        width:34px;height:34px;border-radius:9999px;
+        background:linear-gradient(135deg,#10b981,#059669);
+        border:3px solid #ffffff;
+        box-shadow:0 4px 12px rgba(16,185,129,0.45);
+        display:flex;align-items:center;justify-content:center;color:white;
+      ">
+        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </div>`,
+  });
+}
+
 export function BishkekMap({
   mapData,
   districts,
@@ -85,6 +158,7 @@ export function BishkekMap({
   const mapRef = useRef(null);
   const layersRef = useRef({
     nurseries: L.layerGroup(),
+    approved: L.layerGroup(),
     smog: L.layerGroup(),
     plantings: L.layerGroup(),
     draft: L.layerGroup(),
@@ -92,6 +166,7 @@ export function BishkekMap({
   const nurseryMarkersRef = useRef(new Map());
 
   const [showNurseries, setShowNurseries] = useState(true);
+  const [showApproved, setShowApproved] = useState(true);
   const [showSmog, setShowSmog] = useState(true);
   const [showPlantings, setShowPlantings] = useState(true);
 
@@ -130,6 +205,7 @@ export function BishkekMap({
     }).addTo(map);
 
     layersRef.current.smog.addTo(map);
+    layersRef.current.approved.addTo(map);
     layersRef.current.nurseries.addTo(map);
     layersRef.current.plantings.addTo(map);
     layersRef.current.draft.addTo(map);
@@ -151,8 +227,9 @@ export function BishkekMap({
     const map = mapRef.current;
     if (!map) return;
 
-    const { nurseries, smog, plantings } = layersRef.current;
+    const { nurseries, approved, smog, plantings } = layersRef.current;
     nurseries.clearLayers();
+    approved.clearLayers();
     smog.clearLayers();
     plantings.clearLayers();
     nurseryMarkersRef.current.clear();
@@ -169,15 +246,54 @@ export function BishkekMap({
           fillOpacity: isCritical ? 0.24 : 0.17,
         });
         circle.bindPopup(`
-          <div style="min-width:210px">
+          <div style="min-width:225px">
             <div style="font-weight:700;color:#991b1b;margin-bottom:4px">⚠ ${zone.name}</div>
             <div style="font-size:12px;margin-bottom:4px">
-              <strong>PM2.5:</strong> ${zone.pm25Level} мкг/м³ · <span>${zone.status}</span>
+              <strong>PM2.5:</strong> ${zone.pm25Level} мкг/м³
+              <span style="color:#047857;font-weight:600">(данные мониторинга MoveGreen)</span>
+              · <span>${zone.status}</span>
             </div>
             <div style="font-size:12px;color:#475569">${zone.description}</div>
           </div>
         `);
         circle.addTo(smog);
+      });
+    }
+
+    if (showApproved) {
+      APPROVED_PLANTING_ZONES.forEach((z) => {
+        const safePopupHtml = `
+          <div style="min-width:245px">
+            <div style="font-weight:700;color:#047857;margin-bottom:4px">✅ ${z.name}</div>
+            <div style="display:inline-block;background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:700;margin-bottom:6px">
+              Официально разрешено мэрией · Слой 2ГИС
+            </div>
+            <div style="font-size:11px;color:#334155;margin-bottom:6px">${z.status}</div>
+            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:7px 9px;font-size:12px;color:#14532d;margin-bottom:6px">
+              <strong>🌱 Как посадить:</strong> ${z.howToPlant}
+            </div>
+            <a href="${z.twoGisUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;font-size:11px;font-weight:700;color:#059669;text-decoration:underline">
+              Открыть безопасную зону в 2ГИС ↗
+            </a>
+          </div>
+        `;
+
+        const safeCircle = L.circle([z.lat, z.lng], {
+          radius: z.radiusMeters,
+          color: '#16a34a',
+          weight: 2,
+          dashArray: '6 4',
+          fillColor: '#22c55e',
+          fillOpacity: 0.14,
+        });
+        safeCircle.bindPopup(safePopupHtml);
+        safeCircle.addTo(approved);
+
+        const safeMarker = L.marker([z.lat, z.lng], {
+          icon: createApprovedZoneIcon(),
+        });
+        safeMarker.bindPopup(safePopupHtml);
+        safeMarker.addTo(approved);
       });
     }
 
@@ -219,7 +335,7 @@ export function BishkekMap({
         marker.addTo(plantings);
       });
     }
-  }, [mapData, showNurseries, showSmog, showPlantings, focusedNurseryId]);
+  }, [mapData, showNurseries, showApproved, showSmog, showPlantings, focusedNurseryId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -289,6 +405,18 @@ export function BishkekMap({
           </button>
           <button
             type="button"
+            onClick={() => setShowApproved((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              showApproved
+                ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                : 'border-slate-200 bg-white text-slate-500'
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+            Разрешённые зоны посадки (согласование с мэрией / слой 2ГИС) ({APPROVED_PLANTING_ZONES.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setShowSmog((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
               showSmog
@@ -297,7 +425,7 @@ export function BishkekMap({
             }`}
           >
             <Wind className="h-3.5 w-3.5 text-red-500" />
-            Зоны смога ({mapData?.smogZones?.length || 0})
+            Зоны смога PM2.5 · MoveGreen ({mapData?.smogZones?.length || 0})
           </button>
           <button
             type="button"
@@ -387,7 +515,7 @@ export function BishkekMap({
                   type="text"
                   value={formComment}
                   onChange={(e) => setFormComment(e.target.value)}
-                  placeholder="Посадили во дворе после покупки на Lalafo"
+                  placeholder="Посадили в разрешённой зоне после покупки в партнёрском сервисе"
                   className="w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs focus:border-green-500 focus:outline-none"
                 />
               </div>

@@ -245,7 +245,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F5F7F6] text-slate-900">
-      {/* Sticky Lalafo x H2B Header */}
+      {/* Sticky H2B Universal Eco-Widget Header */}
       <header className="sticky top-0 z-50 border-b border-emerald-100 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
@@ -253,16 +253,16 @@ export default function App() {
               <Leaf className="h-5 w-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-lg font-extrabold tracking-tight text-slate-900">
-                  lalafo <span className="text-[#16A34A]">× H2B</span>
+                  H2B <span className="text-[#16A34A]">· Universal Eco-Widget</span>
                 </span>
                 <span className="hidden rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 sm:inline-block">
-                  Help to Bishkek MVP
+                  API для Бирге+ / Азия · Green Nexus / Elite House · Маркетплейсы
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                ML-оценка углеродного следа покупок → бесплатные саженцы для Бишкека
+                Универсальный эко-виджет: ML-оценка покупки → бесплатные саженцы и безопасные зоны посадки в Бишкеке
               </p>
             </div>
           </div>
@@ -301,15 +301,15 @@ export default function App() {
           </div>
         )}
 
-        {/* STEP 1: Lalafo Listing Switcher & Custom Creator */}
+        {/* STEP 1: Partner App Demo Purchase Switcher & Custom Creator */}
         <section id="step-1" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
-                Шаг 1 · Симулятор Lalafo
+                Шаг 1 · Демо-покупка в партнёрском приложении
               </span>
               <h1 className="text-xl font-extrabold text-slate-900 sm:text-2xl">
-                Выберите объявление в Бишкеке или введите своё
+                Выберите пример покупки в партнёрском сервисе или введите свой
               </h1>
             </div>
             <button
@@ -328,7 +328,7 @@ export default function App() {
               className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm"
             >
               <h2 className="mb-3 text-sm font-bold text-slate-900">
-                Симулятор создания товара на Lalafo
+                Демо-пример покупки в партнёрском приложении
               </h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
@@ -449,7 +449,7 @@ export default function App() {
                     <div className="text-xl font-black text-[#16A34A]">
                       {formatPrice(selectedListing.priceKgs)} сом
                     </div>
-                    <div className="text-[11px] text-slate-400">Lalafo Бишкек</div>
+                    <div className="text-[11px] text-slate-400">Демо партнёра · Бишкек</div>
                   </div>
                 </div>
 
@@ -588,9 +588,9 @@ export default function App() {
               </h2>
             </div>
 
-            <div className="w-full sm:w-72">
+            <div className="w-full sm:w-80">
               <label className="mb-1 block text-xs font-semibold text-slate-600">
-                Выберите район или жилмассив Бишкека
+                Выберите район Бишкека (данные мониторинга MoveGreen)
               </label>
               <select
                 value={selectedDistrict}
@@ -608,9 +608,10 @@ export default function App() {
 
           {activeDistrictMeta && (
             <div className="mt-4 flex flex-wrap gap-3 rounded-2xl bg-slate-50 p-3.5 text-xs text-slate-700">
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 font-semibold shadow-2xs">
+              <span className="inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 font-semibold shadow-2xs">
                 <Wind className="h-3.5 w-3.5 text-orange-500" />
                 Средний PM2.5: <strong>{activeDistrictMeta.pm25Level} мкг/м³</strong>
+                <span className="text-[11px] font-medium text-emerald-700">(данные мониторинга MoveGreen)</span>
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 font-semibold shadow-2xs">
                 <Sprout className="h-3.5 w-3.5 text-emerald-600" />
@@ -729,10 +730,10 @@ export default function App() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
-                Шаг 4 · Эко-карта Бишкека (OpenStreetMap)
+                Шаг 4 · Эко-карта Бишкека (OpenStreetMap + слой 2ГИС · MoveGreen)
               </span>
               <h2 className="mt-0.5 text-xl font-extrabold text-slate-900">
-                Питомники выдачи семян, зоны смога и посадки горожан
+                Питомники, разрешённые зоны посадки, мониторинг смога и посадки горожан
               </h2>
             </div>
           </div>
@@ -749,7 +750,7 @@ export default function App() {
       </main>
 
       <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
-        H2B (Help to Bishkek) MVP · Spring Modulith + ONNX Runtime + React &amp; Leaflet
+        H2B · Universal Eco-Widget · Данные PM2.5: MoveGreen · Согласованные зоны посадки &amp; 2ГИС
       </footer>
     </div>
   );
