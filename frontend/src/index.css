@@ -60,6 +60,11 @@ html.dark {
     background-color: var(--h2b-bg);
     color: var(--h2b-text);
   }
+
+  select option {
+    background-color: var(--h2b-surface);
+    color: var(--h2b-text);
+  }
 }
 
 .h2b-scroll::-webkit-scrollbar {

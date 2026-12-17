@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 
 public interface UserPlantingRepository extends JpaRepository<UserPlanting, Long> {
-    List<UserPlanting> findAllByOrderByCreatedAtDesc();
+    List<UserPlanting> findTop200ByOrderByCreatedAtDesc();
 
     List<UserPlanting> findByCreatedAtAfter(Instant cutoff);
 }

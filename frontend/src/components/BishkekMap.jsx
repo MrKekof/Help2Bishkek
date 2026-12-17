@@ -18,7 +18,17 @@ import {
 const BISHKEK_CENTER = [42.8746, 74.5698];
 
 const DARK_TILES_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const LIGHT_TILES_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const LIGHT_TILES_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const BISHKEK_BOUNDS = { minLat: 42.72, maxLat: 43.02, minLng: 74.38, maxLng: 74.78 };
+
+function isWithinBishkek(lat, lng) {
+  return (
+    lat >= BISHKEK_BOUNDS.minLat &&
+    lat <= BISHKEK_BOUNDS.maxLat &&
+    lng >= BISHKEK_BOUNDS.minLng &&
+    lng <= BISHKEK_BOUNDS.maxLng
+  );
+}
 
 const PLANT_OPTIONS = [
   'Карагач (Вяз мелколистный)',
@@ -264,6 +274,12 @@ export function BishkekMap({
     const map = L.map(containerRef.current, {
       center: BISHKEK_CENTER,
       zoom: 12,
+      minZoom: 11,
+      maxBounds: [
+        [42.68, 74.32],
+        [43.06, 74.84],
+      ],
+      maxBoundsViscosity: 0.85,
       scrollWheelZoom: false,
     });
 
@@ -463,7 +479,7 @@ export function BishkekMap({
         map.flyTo(marker.getLatLng(), 13.5, { duration: 0.7 });
         marker.openPopup();
       }
-    }, 30);
+    }, 60);
     return () => clearTimeout(timer);
   }, [focusedNurseryRequest]);
 
@@ -490,17 +506,24 @@ export function BishkekMap({
     return { isInsideSafeZone, nearestZone, distanceMeters: Math.round(minDist) };
   }, [draftCoords]);
 
+  const isOutOfBounds = draftCoords ? !isWithinBishkek(draftCoords.lat, draftCoords.lng) : false;
+  const districtOptions =
+    districts && districts.length > 0
+      ? districts.map((d) => d.name)
+      : DISTRICT_CENTERS.map((d) => d.name);
+
   function handleSnapToSafeZone() {
     if (!draftZoneCheck?.nearestZone) return;
     const z = draftZoneCheck.nearestZone;
     setDraftCoords({ lat: z.lat, lng: z.lng });
     setFormDistrict(z.district);
+    setSubmitError('');
     mapRef.current?.flyTo([z.lat, z.lng], 14, { duration: 0.6 });
   }
 
   async function handleSubmitPlanting(e) {
     e.preventDefault();
-    if (!draftCoords) return;
+    if (!draftCoords || isOutOfBounds) return;
     if (!formAuthor.trim()) {
       setSubmitError('Укажите ваше имя');
       return;
@@ -638,39 +661,57 @@ export function BishkekMap({
               Координаты: {draftCoords.lat.toFixed(4)}, {draftCoords.lng.toFixed(4)}
             </p>
 
-            {draftZoneCheck && (
-              <div
-                className={`mb-3 rounded-xl border p-2.5 text-[11px] ${
-                  draftZoneCheck.isInsideSafeZone
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-200'
-                    : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-200'
-                }`}
-              >
-                {draftZoneCheck.isInsideSafeZone ? (
-                  <div className="flex items-start gap-1.5 font-semibold">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    <span>
-                      Внутри согласованной зоны мэрии ({draftZoneCheck.nearestZone.name}) — безопасно, без подземных сетей и штрафов.
-                    </span>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
+            {isOutOfBounds ? (
+              <div className="mb-3 space-y-1.5 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-[11px] text-rose-900 dark:border-rose-400/30 dark:bg-rose-500/12 dark:text-rose-200">
+                <div className="flex items-start gap-1.5 font-semibold">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-300" />
+                  <span>
+                    Выбранная точка находится за пределами границ Бишкека. Выберите точку внутри города или перенесите в ближайшую согласованную зону.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSnapToSafeZone}
+                  className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-rose-700 dark:bg-rose-400 dark:font-extrabold dark:text-[#23060C] dark:hover:bg-rose-300"
+                >
+                  Перенести в ближайшую разрешённую зону
+                </button>
+              </div>
+            ) : (
+              draftZoneCheck && (
+                <div
+                  className={`mb-3 rounded-xl border p-2.5 text-[11px] ${
+                    draftZoneCheck.isInsideSafeZone
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-200'
+                      : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-200'
+                  }`}
+                >
+                  {draftZoneCheck.isInsideSafeZone ? (
                     <div className="flex items-start gap-1.5 font-semibold">
-                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                       <span>
-                        Точка вне муниципальных зон (ближайшая — в {draftZoneCheck.distanceMeters} м). Для города без риска коммуникаций лучше выбрать зону 2ГИС/мэрии.
+                        Внутри согласованной зоны мэрии ({draftZoneCheck.nearestZone.name}) — безопасно, без подземных сетей и штрафов.
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleSnapToSafeZone}
-                      className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-amber-700 dark:bg-amber-400 dark:font-extrabold dark:text-[#1E1403] dark:hover:bg-amber-300"
-                    >
-                      Перенести в ближайшую разрешённую зону
-                    </button>
-                  </div>
-                )}
-              </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="flex items-start gap-1.5 font-semibold">
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
+                        <span>
+                          Точка вне муниципальных зон (ближайшая — в {draftZoneCheck.distanceMeters} м). Для города без риска коммуникаций лучше выбрать зону 2ГИС/мэрии.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleSnapToSafeZone}
+                        className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-amber-700 dark:bg-amber-400 dark:font-extrabold dark:text-[#1E1403] dark:hover:bg-amber-300"
+                      >
+                        Перенести в ближайшую разрешённую зону
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )
             )}
 
             <form onSubmit={handleSubmitPlanting} className="space-y-2.5">
@@ -696,9 +737,9 @@ export function BishkekMap({
                     onChange={(e) => setFormDistrict(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:focus:border-emerald-400"
                   >
-                    {(districts || []).map((d) => (
-                      <option key={d.id} value={d.name}>
-                        {d.name}
+                    {districtOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
                       </option>
                     ))}
                   </select>
@@ -708,6 +749,7 @@ export function BishkekMap({
                 <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#A3B5AE]">Ваше имя *</label>
                 <input
                   type="text"
+                  maxLength={60}
                   value={formAuthor}
                   onChange={(e) => setFormAuthor(e.target.value)}
                   placeholder="Например: Айбек"
@@ -718,6 +760,7 @@ export function BishkekMap({
                 <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-[#A3B5AE]">Комментарий</label>
                 <input
                   type="text"
+                  maxLength={280}
                   value={formComment}
                   onChange={(e) => setFormComment(e.target.value)}
                   placeholder="Посадили в разрешённой зоне после покупки в партнёрском сервисе"
@@ -727,7 +770,7 @@ export function BishkekMap({
               {submitError && <p className="text-xs font-medium text-rose-600 dark:text-rose-300">{submitError}</p>}
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || isOutOfBounds}
                 className="w-full rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60 dark:bg-emerald-500 dark:font-extrabold dark:text-[#042417] dark:hover:bg-emerald-400"
               >
                 {submitting ? 'Сохраняем на карте...' : 'Добавить посадку на карту Бишкека'}

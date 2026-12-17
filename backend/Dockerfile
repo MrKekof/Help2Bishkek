@@ -10,13 +10,12 @@ RUN chmod +x mvnw && ./mvnw dependency:go-offline -B
 COPY src src
 RUN ./mvnw clean package -DskipTests -B
 
-# Stage 2: Minimal Alpine JRE with glibc/libstdc++ compatibility for ONNX Runtime JNI
-FROM eclipse-temurin:21-jre-alpine
+# Stage 2: Ubuntu glibc JRE for native ONNX Runtime JNI (libonnxruntime.so)
+FROM eclipse-temurin:21-jre-noble
 WORKDIR /app
-
-RUN apk add --no-cache libstdc++ gcompat
 
 COPY --from=builder /app/target/*.jar app.jar
 
+ENV JAVA_TOOL_OPTIONS="-Xms128m -Xmx512m"
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

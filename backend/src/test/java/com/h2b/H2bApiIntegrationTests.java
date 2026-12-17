@@ -132,6 +132,18 @@ class H2bApiIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.impactClass", is("NEUTRAL")))
                 .andExpect(jsonPath("$.modelSource", is("ONNX_ML")));
+
+        mockMvc.perform(post("/api/eco/analyze")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Товар",
+                                  "description": "Тест переполнения цены",
+                                  "priceKgs": 99999999999999
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("JSON")));
     }
 
     @Test
@@ -142,6 +154,9 @@ class H2bApiIntegrationTests {
 
         EcoAnalysisResponse bike = ecoAnalyzerService.analyzeFallback("горный велосипед б/у");
         assertThat(bike.impactClass()).isEqualTo("ECO_FRIENDLY");
+
+        EcoAnalysisResponse bottleAndShoes = ecoAnalyzerService.analyzeFallback("пластиковая бутылка воды и новая обувь");
+        assertThat(bottleAndShoes.impactClass()).isEqualTo("NEUTRAL");
     }
 
     @Test
@@ -158,6 +173,10 @@ class H2bApiIntegrationTests {
         mockMvc.perform(get("/api/plants/recommend").param("district", "   "))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("района")));
+
+        mockMvc.perform(get("/api/plants/recommend"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("district")));
     }
 
     @Test

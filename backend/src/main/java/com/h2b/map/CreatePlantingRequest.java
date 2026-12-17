@@ -8,12 +8,12 @@ import jakarta.validation.constraints.Size;
 
 public record CreatePlantingRequest(
         @NotNull(message = "Широта обязательна")
-        @DecimalMin(value = "42.75", message = "Координаты должны быть в пределах Бишкека")
-        @DecimalMax(value = "42.98", message = "Координаты должны быть в пределах Бишкека")
+        @DecimalMin(value = "42.72", message = "Координаты должны быть в пределах Бишкека")
+        @DecimalMax(value = "43.02", message = "Координаты должны быть в пределах Бишкека")
         Double lat,
         @NotNull(message = "Долгота обязательна")
-        @DecimalMin(value = "74.40", message = "Координаты должны быть в пределах Бишкека")
-        @DecimalMax(value = "74.75", message = "Координаты должны быть в пределах Бишкека")
+        @DecimalMin(value = "74.38", message = "Координаты должны быть в пределах Бишкека")
+        @DecimalMax(value = "74.78", message = "Координаты должны быть в пределах Бишкека")
         Double lng,
         @NotBlank(message = "Укажите район")
         @Size(max = 80, message = "Название района слишком длинное")

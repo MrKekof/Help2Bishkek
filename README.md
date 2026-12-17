@@ -49,9 +49,9 @@ flowchart TB
 | Модуль | Пакет | Ответственность | Основные API эндпоинты |
 | :--- | :--- | :--- | :--- |
 | **`listing`** | `com.h2b.listing` | 12 демо-покупок партнёров (Азия · Бирге+, Green Nexus / Elite House, маркетплейсы) и валидация пользовательских чеков | `GET /api/listings`<br>`POST /api/listings/preview` |
-| **`eco`** | `com.h2b.eco` | Загрузка `classifier.onnx` и `regressor.onnx`, нормализация текста и отрицаний, масштабирование CO₂ по объёму/цене, fallback-эвристика | `POST /api/eco/analyze` |
+| **`eco`** | `com.h2b.eco` | Загрузка `classifier.onnx` и `regressor.onnx`, нормализация текста и отрицаний, гранулярный поиск слова `б/у`, масштабирование CO₂ по объёму/цене, fallback-эвристика | `POST /api/eco/analyze` |
 | **`plants`** | `com.h2b.plants` | Справочник 8 районов Бишкека (PM2.5 MoveGreen, почва, полив) и 7 пород растений, взвешенный скоринг `0.40·Smog + 0.35·Drought + 0.25·Soil` | `GET /api/plants/districts`<br>`GET /api/plants/recommend?district=...` |
-| **`map`** | `com.h2b.map` | Хранение и выдача 5 питомников, 5 зон смога и посадок горожан с гео-валидацией границ Бишкека и защитой от дублей | `GET /api/map/data`<br>`POST /api/map/plantings` |
+| **`map`** | `com.h2b.map` | Хранение и выдача 5 питомников, 5 зон смога и посадок горожан с гео-валидацией границ Бишкека (`42.72..43.02`, `74.38..74.78`) и SQL-антиспамом | `GET /api/map/data`<br>`POST /api/map/plantings` |
 
 Изоляция модулей проверяется автоматически юнит-тестом `ModularityTests`:
 ```java
@@ -99,13 +99,14 @@ Help2Bishkek/
 │   ├── dataset.csv
 │   └── metrics.json
 ├── backend/
-│   ├── Dockerfile              # Для Render / Railway (порт 8080)
+│   ├── Dockerfile              # Для Render / Railway (eclipse-temurin:21-jre-noble, порт 8080)
 │   ├── Dockerfile.vercel       # Для Vercel Container Functions (eclipse-temurin:21-jre-noble, порт 80)
 │   ├── pom.xml
 │   ├── mvnw / mvnw.cmd
 │   └── src/
 │       ├── main/java/com/h2b/
 │       │   ├── H2bApplication.java
+│       │   ├── ApiExceptionHandler.java
 │       │   ├── WebCorsConfig.java
 │       │   ├── listing/
 │       │   ├── eco/
@@ -124,9 +125,12 @@ Help2Bishkek/
 │   ├── vite.config.js
 │   ├── vercel.json
 │   ├── index.html
+│   ├── public/
+│   │   └── favicon.svg
 │   └── src/
 │       ├── api.js
 │       ├── App.jsx
+│       ├── index.css
 │       └── components/
 │           ├── ListingVisual.jsx
 │           └── BishkekMap.jsx
@@ -164,5 +168,5 @@ npm run dev
 ## 6. Деплой
 
 Оба компонента задеплоены на **Vercel** из этого репозитория:
-- **Backend (`Root Directory: backend`)**: собирается автоматически по `backend/Dockerfile.vercel` (multi-stage Maven → `eclipse-temurin:21-jre-noble` с glibc для нативной `libonnxruntime.so`). Также есть `backend/Dockerfile` для Render / Railway.
-- **Frontend (`Root Directory: frontend`)**: React + Vite с `frontend/vercel.json` и переменной окружения `VITE_API_URL=https://help2bishkek-backend.vercel.app`.
+- **Backend (`Root Directory: backend`)**: собирается автоматически по `backend/Dockerfile.vercel` (multi-stage Maven → `eclipse-temurin:21-jre-noble` с glibc для нативной `libonnxruntime.so`). Также есть `backend/Dockerfile` (`eclipse-temurin:21-jre-noble`, порт `8080`) для Render / Railway. Консоль H2 по умолчанию выключена (`H2_CONSOLE_ENABLED:false`), а ошибки валидации возвращаются в едином формате JSON через `ApiExceptionHandler`.
+- **Frontend (`Root Directory: frontend`)**: React + Vite + Tailwind v4 с переключателем светлой и тёмной темы, векторным favicon (`/favicon.svg`), защитой попапов карты от XSS (`escapeHtml`), `frontend/vercel.json` и переменной окружения `VITE_API_URL=https://help2bishkek-backend.vercel.app`.

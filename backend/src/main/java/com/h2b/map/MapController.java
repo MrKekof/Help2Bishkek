@@ -28,7 +28,7 @@ public class MapController {
         return new MapDataResponse(
                 nurseryRepository.findAll(),
                 smogZoneRepository.findAll(),
-                plantingRepository.findAllByOrderByCreatedAtDesc()
+                plantingRepository.findTop200ByOrderByCreatedAtDesc()
         );
     }
 

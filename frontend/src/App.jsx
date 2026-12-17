@@ -38,6 +38,16 @@ import { BishkekMap } from './components/BishkekMap';
 const SEED_COST_POINTS = 45;
 const LOCAL_PLANTINGS_KEY = 'h2b_user_plantings_v1';
 const THEME_STORAGE_KEY = 'h2b_theme';
+const FALLBACK_DISTRICTS = [
+  'Октябрьский',
+  'Ленинский',
+  'Свердловский',
+  'Первомайский',
+  'ж/м Арча-Бешик',
+  'ж/м Ак-Орго',
+  'мкр. Джал',
+  'ж/м Кок-Жар',
+];
 
 const IMPACT_STYLES = {
   HIGH_IMPACT: {
@@ -83,7 +93,7 @@ function formatPrice(value) {
 
 function getListingKey(item) {
   if (!item) return '';
-  return `${item.id || 0}:${item.title}:${item.priceKgs}`;
+  return `${item.id || 0}:${item.title}:${item.priceKgs}:${(item.description || '').slice(0, 80)}`;
 }
 
 function findMatchingNursery(nurseries, districtName, plantName) {
@@ -123,7 +133,8 @@ function findMatchingNursery(nurseries, districtName, plantName) {
 function loadLocalPlantings() {
   try {
     const raw = localStorage.getItem(LOCAL_PLANTINGS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
@@ -160,6 +171,7 @@ export default function App() {
   const [listings, setListings] = useState([]);
   const [selectedListing, setSelectedListing] = useState(null);
   const [ecoResult, setEcoResult] = useState(null);
+  const [ecoResultKey, setEcoResultKey] = useState('');
   const [ecoLoading, setEcoLoading] = useState(false);
 
   const [showCustomForm, setShowCustomForm] = useState(false);
@@ -248,6 +260,7 @@ export default function App() {
   useEffect(() => {
     if (!selectedListing) return;
     let cancelled = false;
+    const targetKey = getListingKey(selectedListing);
     async function runAnalysis() {
       setEcoLoading(true);
       try {
@@ -258,10 +271,10 @@ export default function App() {
         });
         if (!cancelled) {
           setEcoResult(res);
-          const key = getListingKey(selectedListing);
+          setEcoResultKey(targetKey);
           if (!initialCreditedRef.current) {
             initialCreditedRef.current = true;
-            setCreditedKeys(new Set([key]));
+            setCreditedKeys(new Set([targetKey]));
             setGreenPointsTotal((pts) => pts + res.ecoPoints);
           }
         }
@@ -304,15 +317,16 @@ export default function App() {
     [districts, selectedDistrict],
   );
 
-  const currentListingCredited = creditedKeys.has(getListingKey(selectedListing));
+  const selectedListingKey = getListingKey(selectedListing);
+  const isEcoReady = !ecoLoading && Boolean(ecoResult) && ecoResultKey === selectedListingKey;
+  const currentListingCredited = creditedKeys.has(selectedListingKey);
 
   function handleCreditCurrentPurchase() {
-    if (!selectedListing || !ecoResult) return;
-    const key = getListingKey(selectedListing);
-    if (creditedKeys.has(key)) return;
+    if (!selectedListing || !isEcoReady) return;
+    if (creditedKeys.has(selectedListingKey)) return;
     setCreditedKeys((prev) => {
       const next = new Set(prev);
-      next.add(key);
+      next.add(selectedListingKey);
       return next;
     });
     setGreenPointsTotal((prev) => prev + ecoResult.ecoPoints);
@@ -327,10 +341,11 @@ export default function App() {
     }
     setCustomError('');
     try {
+      const sanitizedPrice = Math.min(1_000_000_000, Math.max(0, Math.round(Number(customPrice) || 0)));
       const preview = await previewListing({
         title: customTitle.trim(),
         description: customDesc.trim(),
-        priceKgs: Math.max(0, Number(customPrice) || 0),
+        priceKgs: sanitizedPrice,
         district: customDistrict,
       });
       setSelectedListing(preview);
@@ -341,7 +356,7 @@ export default function App() {
   }
 
   function handleGoToSeeds() {
-    if (!currentListingCredited && ecoResult) {
+    if (!currentListingCredited && isEcoReady) {
       handleCreditCurrentPurchase();
     }
     if (selectedListing?.district) {
@@ -394,6 +409,7 @@ export default function App() {
       plantings: mergePlantings([saved], prev.plantings),
     }));
     setGreenPointsTotal((prev) => prev + 50);
+    setWalletNotice('');
   }
 
   function scrollRibbon(direction) {
@@ -571,6 +587,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                   </label>
                   <input
                     type="text"
+                    maxLength={250}
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
                     placeholder="Например: Корзина Азия в шоппере или Электрокотёл без угля"
@@ -584,6 +601,8 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                   <input
                     type="number"
                     min="0"
+                    max="1000000000"
+                    step="1"
                     value={customPrice}
                     onChange={(e) => setCustomPrice(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:focus:border-emerald-400"
@@ -597,6 +616,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                   </label>
                   <textarea
                     rows={2}
+                    maxLength={1500}
                     value={customDesc}
                     onChange={(e) => setCustomDesc(e.target.value)}
                     placeholder="Опишите состав покупки, количество (тонны/мешки), материал или отсутствие пластика..."
@@ -612,9 +632,9 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                     onChange={(e) => setCustomDistrict(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-[#273832] dark:bg-[#17211E] dark:text-[#E6F0EC] dark:focus:border-emerald-400"
                   >
-                    {districts.map((d) => (
-                      <option key={d.id} value={d.name}>
-                        {d.name}
+                    {(districts.length > 0 ? districts.map((d) => d.name) : FALLBACK_DISTRICTS).map((name) => (
+                      <option key={name} value={name}>
+                        {name}
                       </option>
                     ))}
                   </select>
@@ -743,7 +763,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                       </div>
                     </div>
 
-                    {ecoResult && (
+                    {isEcoReady && (
                       <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:border-white/10 dark:bg-[#0D1412]/80 dark:text-[#A3B5AE]">
                         <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A] dark:text-emerald-400" />
                         {ecoResult.modelSource === 'ONNX_ML' ? 'ONNX ML (TF-IDF + LogReg/Ridge)' : 'Heuristic'}
@@ -753,7 +773,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                     )}
                   </div>
 
-                  {ecoLoading || !ecoResult ? (
+                  {!isEcoReady ? (
                     <div className="mt-8 flex items-center gap-3 text-sm font-medium text-slate-500 dark:text-[#A3B5AE]">
                       <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent dark:border-emerald-400 dark:border-t-transparent" />
                       ML-модель оценивает углеродный след покупки...
@@ -816,7 +836,7 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
                 </div>
 
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-4 dark:border-white/10">
-                  {ecoResult && (
+                  {isEcoReady && (
                     <button
                       type="button"
                       disabled={currentListingCredited}

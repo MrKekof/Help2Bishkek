@@ -114,9 +114,12 @@ public class OnnxEcoAnalyzerService {
             rawCo2 = extractScalar(regResult.get(0).getValue());
         }
 
-        if (confidence < 0.46 && !containsAny(normalized,
+        if (confidence < 0.46
+                && !containsWord(normalized, "бу")
+                && !(" " + normalized + " ").contains(" б у ")
+                && !containsAny(normalized,
                 "уголь", "көмүр", "комур", "шин", "генератор", "дизел", "цемент", "бетон", "кирпич",
-                "б у", "бу", "ноутбук", "велосипед", "самокат", "шоппер", "сажен", "рекуперац", "электрокот")) {
+                "ноутбук", "велосипед", "самокат", "шоппер", "сажен", "рекуперац", "электрокот")) {
             predictedClass = "NEUTRAL";
             rawCo2 = 12.0;
         }
@@ -135,15 +138,17 @@ public class OnnxEcoAnalyzerService {
         String impactClass;
         double co2Kg;
 
-        if (containsAny(text, "без_угля", "без_бензина", "без_дизеля", "без_пластика", "без_пакетов",
+        if (containsWord(text, "бу")
+                || (" " + text + " ").contains(" б у ")
+                || containsAny(text, "без_угля", "без_бензина", "без_дизеля", "без_пластика", "без_пакетов",
                 "шоппер", "рекуперац", "энергоэффектив", "электрокот", "тепловой насос",
-                "б у", "бу", "ноутбук", "thinkpad", "велосипед", "самокат",
+                "ноутбук", "thinkpad", "велосипед", "самокат",
                 "электросамокат", "айфон", "смартфон", "деревян", "сажен", "можжевельник", "карагач",
                 "солнеч", "многораз", "семена")) {
             impactClass = "ECO_FRIENDLY";
             co2Kg = -28.0;
         } else if (containsAny(text, "уголь", "көмүр", "комур", "кара кече", "шабыркуль", "шин", "резина",
-                "генератор", "бензин", "дизел", "двигат", "двс", "цемент", "бетон", "кирпич", "битум", "авто")) {
+                "генератор", "бензин", "дизел", "двигат", "двс", "цемент", "бетон", "кирпич", "битум", "автошин", "автомоб")) {
             impactClass = "HIGH_IMPACT";
             co2Kg = containsAny(text, "уголь", "көмүр", "комур", "кара кече", "шабыркуль") ? 280.0 : 145.0;
         } else {
@@ -321,6 +326,16 @@ public class OnnxEcoAnalyzerService {
     private static boolean containsAny(String text, String... tokens) {
         for (String token : tokens) {
             if (text.contains(token)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsWord(String normalizedText, String... words) {
+        String padded = " " + normalizedText + " ";
+        for (String word : words) {
+            if (padded.contains(" " + word + " ")) {
                 return true;
             }
         }
