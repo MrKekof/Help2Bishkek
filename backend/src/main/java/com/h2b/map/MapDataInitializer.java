@@ -1,7 +1,7 @@
 package com.h2b.map;
 
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -10,14 +10,14 @@ import java.util.List;
 
 @Component
 @RequiredArgsConstructor
-public class MapDataInitializer implements CommandLineRunner {
+public class MapDataInitializer {
 
     private final NurseryPointRepository nurseryRepository;
     private final SmogZoneRepository smogZoneRepository;
     private final UserPlantingRepository plantingRepository;
 
-    @Override
-    public void run(String... args) {
+    @PostConstruct
+    public void init() {
         if (nurseryRepository.count() == 0) {
             nurseryRepository.saveAll(List.of(
                     NurseryPoint.builder()

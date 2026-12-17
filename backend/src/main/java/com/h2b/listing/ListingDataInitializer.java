@@ -1,19 +1,19 @@
 package com.h2b.listing;
 
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
 @RequiredArgsConstructor
-public class ListingDataInitializer implements CommandLineRunner {
+public class ListingDataInitializer {
 
     private final ListingRepository listingRepository;
 
-    @Override
-    public void run(String... args) {
+    @PostConstruct
+    public void init() {
         if (listingRepository.count() > 0) {
             return;
         }

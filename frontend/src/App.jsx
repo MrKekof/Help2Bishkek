@@ -270,6 +270,7 @@ export default function App() {
           priceKgs: selectedListing.priceKgs,
         });
         if (!cancelled) {
+          setApiError('');
           setEcoResult(res);
           setEcoResultKey(targetKey);
           if (!initialCreditedRef.current) {
@@ -291,13 +292,14 @@ export default function App() {
   }, [selectedListing]);
 
   useEffect(() => {
-    if (!selectedDistrict) return;
+    if (!selectedDistrict || initialLoading) return;
     let cancelled = false;
     async function loadPlants() {
       setPlantsLoading(true);
       try {
         const items = await recommendPlants(selectedDistrict);
         if (!cancelled) {
+          setApiError('');
           setRecommendations(items);
         }
       } catch (err) {
@@ -310,7 +312,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedDistrict]);
+  }, [selectedDistrict, initialLoading]);
 
   const activeDistrictMeta = useMemo(
     () => districts.find((d) => d.name === selectedDistrict) || null,
@@ -1098,19 +1100,19 @@ const { impactClass, co2Kg, ecoPoints, explanation } = await res.json();`;
               </button>
             </div>
 
-            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-slate-100 dark:border-[#202E29] dark:bg-[#090D0C]">
-              <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400 dark:border-[#1A2622] dark:text-[#6E837B]">
+            <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-slate-800 dark:border-[#202E29] dark:bg-[#090D0C] dark:text-slate-100">
+              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-100/80 px-4 py-2 text-[11px] font-medium text-slate-600 dark:border-[#1A2622] dark:bg-transparent dark:text-[#6E837B]">
                 <span>POST /api/eco/analyze · ONNX Runtime (TF-IDF + LogReg / Ridge)</span>
                 <button
                   type="button"
                   onClick={handleCopySnippet}
-                  className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-slate-700 dark:border dark:border-[#263630] dark:bg-[#151F1C] dark:hover:bg-[#1C2925]"
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 shadow-2xs transition hover:border-emerald-400 hover:bg-emerald-50 dark:border-[#263630] dark:bg-[#151F1C] dark:text-emerald-300 dark:shadow-none dark:hover:bg-[#1C2925]"
                 >
                   <Copy className="h-3 w-3" />
                   {copiedSnippet ? 'Скопировано!' : 'Копировать'}
                 </button>
               </div>
-              <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-emerald-300">
+              <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-emerald-950 dark:text-emerald-300">
                 {integrationSnippet}
               </pre>
             </div>

@@ -1,20 +1,20 @@
 package com.h2b.plants;
 
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
 @RequiredArgsConstructor
-public class PlantsDataInitializer implements CommandLineRunner {
+public class PlantsDataInitializer {
 
     private final BishkekDistrictRepository districtRepository;
     private final PlantSpeciesRepository plantRepository;
 
-    @Override
-    public void run(String... args) {
+    @PostConstruct
+    public void init() {
         if (districtRepository.count() == 0) {
             districtRepository.saveAll(List.of(
                     BishkekDistrict.builder().name("Октябрьский").pm25Level(68).soilType("суглинистая").irrigationAccess("высокая").build(),
