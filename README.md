@@ -164,9 +164,3 @@ npm run dev
 ```
 
 ---
-
-## 6. Деплой
-
-Оба компонента задеплоены на **Vercel** из этого репозитория:
-- **Backend (`Root Directory: backend`)**: собирается автоматически по `backend/Dockerfile.vercel` (multi-stage Maven → `eclipse-temurin:21-jre-noble` с glibc для нативной `libonnxruntime.so`). Также есть `backend/Dockerfile` (`eclipse-temurin:21-jre-noble`, порт `8080`) для Render / Railway. Консоль H2 по умолчанию выключена (`H2_CONSOLE_ENABLED:false`), а ошибки валидации возвращаются в едином формате JSON через `ApiExceptionHandler`.
-- **Frontend (`Root Directory: frontend`)**: React + Vite + Tailwind v4 с переключателем светлой и тёмной темы, векторным favicon (`/favicon.svg`), защитой попапов карты от XSS (`escapeHtml`), `frontend/vercel.json` и переменной окружения `VITE_API_URL=https://help2bishkek-backend.vercel.app`.
